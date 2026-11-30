@@ -41,7 +41,7 @@
       position: sticky; top: 0; z-index: 30;
     }
     .header-inner {
-      max-width: 1280px; margin: 0 auto; padding: 12px 16px;
+      max-width: 1600px; margin: 0 auto; padding: 12px 20px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
     .brand-wrap { display: flex; align-items: center; gap: 12px; }
@@ -71,11 +71,11 @@
 
     /* Layout Grid */
     .main-grid {
-      max-width: 1280px; margin: 0 auto; padding: 16px;
+      max-width: 1600px; margin: 0 auto; padding: 16px 20px;
       display: grid; grid-template-columns: 1fr; gap: 16px;
     }
     @media (min-width: 1024px) {
-      .main-grid { grid-template-columns: 7fr 5fr; gap: 20px; padding: 20px 16px; }
+      .main-grid { grid-template-columns: 1.65fr 1fr; gap: 22px; padding: 20px; }
     }
     .col-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
@@ -344,7 +344,7 @@
 
         <div class="stage-wrap">
           <video id="cameraVideo" playsinline muted autoplay style="position:absolute; width:2px; height:2px; opacity:0.001; pointer-events:none; left:0; top:0;"></video>
-          <canvas id="visionCanvas" width="640" height="360"></canvas>
+          <canvas id="visionCanvas" width="800" height="450"></canvas>
           <div id="scanLineOverlay" class="scan-line"></div>
 
           <div id="hudPredictionPill" class="hud-pill">
@@ -413,6 +413,8 @@
           <div class="feat-item"><span class="muted-xs">집중 면적</span><span id="featArea" class="mono">0.00</span></div>
           <div class="feat-item"><span class="muted-xs">쌍대칭·테 엣지</span><span id="featSym" class="mono">0.00</span></div>
           <div class="feat-item"><span class="muted-xs">BLE 안경 신호</span><span id="featBLE" class="mono c-cyan">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">경계 선명도</span><span id="featEdge" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">다중 렌즈점</span><span id="featMulti" class="mono">0.00</span></div>
         </div>
       </div>
     </section>
@@ -422,11 +424,11 @@
       <div class="card" style="display:flex; flex-direction:column; gap:12px;">
         <div class="toolbar">
           <h2 class="sec-title">딥러닝 피드백 &amp; 정확도 강화</h2>
-          <span id="datasetCountBadge" class="badge-dl mono">학습 샘플: 120개</span>
+          <span id="datasetCountBadge" class="badge-dl mono">학습 샘플: 240개</span>
         </div>
 
         <p class="muted-xs">
-          현재 탐지 결과에 정답 라벨을 지정해 학습 데이터에 추가한 뒤, 브라우저 내 신경망(8→16→12→3)을 직접 재학습시켜 오탐을 줄일 수 있습니다.
+          현재 탐지 결과에 정답 라벨을 지정해 학습 데이터에 추가한 뒤, 브라우저 내 고정밀 신경망(10→32→24→16→3)을 직접 재학습시켜 오탐을 줄일 수 있습니다.
         </p>
 
         <div class="label-grid">
@@ -521,8 +523,10 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY_DATA = 'optixai_training_samples_v2';
+      const STORAGE_KEY_DATA = 'optixai_training_samples_v3';
+      const STORAGE_KEY_WEIGHTS = 'optixai_mlp_weights_v3';
       const STORAGE_KEY_LOGS = 'optixai_detection_logs_v2';
+      const TF_STORAGE_URL = 'localstorage://optixai_tf_model_v3';
 
       const state = {
         sourceMode: 'sim',
@@ -536,8 +540,9 @@
         bleScore: 0,
         bleDevices: [],
         logs: [],
-        lastFeatures: [0, 0, 0, 0, 0, 0, 0, 0],
+        lastFeatures: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         lastProbs: [0.34, 0.33, 0.33],
+        emaProbs: [0.34, 0.33, 0.33],
         trainingSamples: [],
         totalEpochsTrained: 0,
         lossHistory: [],
@@ -581,34 +586,38 @@
       function generateBaselineDataset() {
         const samples = [];
         const rand = (min, max) => min + Math.random() * (max - min);
-        // Class 0: Normal / Broad Glare (irregular shape, lower contrast)
-        for (let i = 0; i < 40; i++) {
-          samples.push({ x: [rand(0.40, 0.95), rand(0.00, 0.22), rand(0.00, 0.18), rand(0.08, 0.42), rand(0.10, 0.38), rand(0.45, 0.95), rand(0.05, 0.30), rand(0.00, 0.15)], y: 0 });
+        // 10 features: [lum, red, ir, circ, contrast, area, sym, ble, edgeSharpness, multiSpot]
+        // Class 0 (60): Normal / Broad Glare (low circularity, soft edges, larger area)
+        for (let i = 0; i < 60; i++) {
+          samples.push({ x: [rand(0.35, 0.95), rand(0.00, 0.22), rand(0.00, 0.18), rand(0.08, 0.40), rand(0.08, 0.35), rand(0.42, 0.95), rand(0.05, 0.28), rand(0.00, 0.12), rand(0.05, 0.32), rand(0.00, 0.20)], y: 0 });
         }
-        // Class 1a: Pinhole / Micro-Camera (tiny sharp spot, red/IR)
-        for (let i = 0; i < 20; i++) {
-          samples.push({ x: [rand(0.70, 1.00), rand(0.50, 0.95), rand(0.30, 0.95), rand(0.70, 0.98), rand(0.65, 0.98), rand(0.08, 0.32), rand(0.40, 0.75), rand(0.00, 0.20)], y: 1 });
+        // Class 1a (35): Pinhole / Micro-Camera (tiny sharp spot, strong red/IR, sharp edge)
+        for (let i = 0; i < 35; i++) {
+          samples.push({ x: [rand(0.70, 1.00), rand(0.48, 0.96), rand(0.28, 0.95), rand(0.72, 0.99), rand(0.65, 0.99), rand(0.06, 0.28), rand(0.35, 0.72), rand(0.00, 0.18), rand(0.68, 0.98), rand(0.05, 0.40)], y: 1 });
         }
-        // Class 1b: Smartphone / Exposed Circular Camera Lens (medium spot, high circularity & contrast even without red filter)
-        for (let i = 0; i < 20; i++) {
-          samples.push({ x: [rand(0.60, 0.98), rand(0.12, 0.75), rand(0.05, 0.45), rand(0.62, 0.96), rand(0.52, 0.92), rand(0.18, 0.58), rand(0.35, 0.75), rand(0.00, 0.20)], y: 1 });
+        // Class 1b (35): Smartphone / Exposed Circular Camera Lens (medium spot, high circularity, sharp edge, optional multi-lens)
+        for (let i = 0; i < 35; i++) {
+          samples.push({ x: [rand(0.58, 0.98), rand(0.10, 0.75), rand(0.04, 0.45), rand(0.66, 0.97), rand(0.52, 0.94), rand(0.16, 0.55), rand(0.30, 0.70), rand(0.00, 0.18), rand(0.58, 0.95), rand(0.30, 0.95)], y: 1 });
         }
-        // Class 2: AI Smart Glasses
-        for (let i = 0; i < 40; i++) {
-          samples.push({ x: [rand(0.55, 0.92), rand(0.40, 0.85), rand(0.10, 0.40), rand(0.60, 0.90), rand(0.50, 0.85), rand(0.12, 0.38), rand(0.68, 0.98), rand(0.45, 1.00)], y: 2 });
+        // Class 2 (60): AI Smart Glasses (corner lens + bilateral symmetry/temple + BLE)
+        for (let i = 0; i < 60; i++) {
+          samples.push({ x: [rand(0.55, 0.94), rand(0.38, 0.88), rand(0.08, 0.42), rand(0.62, 0.92), rand(0.50, 0.88), rand(0.10, 0.36), rand(0.68, 0.99), rand(0.45, 1.00), rand(0.55, 0.90), rand(0.35, 0.85)], y: 2 });
         }
         return samples;
       }
 
+      // Upgraded 10 -> 32 -> 24 -> 16 -> 3 Deep Neural Network with Momentum
       function createFallbackNet() {
         const initMat = (rows, cols) => {
           const scale = Math.sqrt(2 / rows);
           return Array.from({ length: rows }, () => Array.from({ length: cols }, () => (Math.random() * 2 - 1) * scale));
         };
+        const zeroMat = (rows, cols) => Array.from({ length: rows }, () => new Array(cols).fill(0));
         return {
-          w1: initMat(8, 16), b1: new Array(16).fill(0),
-          w2: initMat(16, 12), b2: new Array(12).fill(0),
-          w3: initMat(12, 3), b3: new Array(3).fill(0)
+          w1: initMat(10, 32), b1: new Array(32).fill(0), vw1: zeroMat(10, 32),
+          w2: initMat(32, 24), b2: new Array(24).fill(0), vw2: zeroMat(32, 24),
+          w3: initMat(24, 16), b3: new Array(16).fill(0), vw3: zeroMat(24, 16),
+          w4: initMat(16, 3),  b4: new Array(3).fill(0),  vw4: zeroMat(16, 3)
         };
       }
 
@@ -620,70 +629,57 @@
       }
 
       function fallbackForward(net, x) {
-        const h1 = net.b1.map((b, j) => {
-          let s = b;
-          for (let i = 0; i < 8; i++) s += x[i] * net.w1[i][j];
-          return Math.max(0, s);
+        const layer = (inp, w, b, relu = true) => b.map((bv, j) => {
+          let s = bv;
+          for (let i = 0; i < inp.length; i++) s += (inp[i] || 0) * w[i][j];
+          return relu ? Math.max(0, s) : s;
         });
-        const h2 = net.b2.map((b, j) => {
-          let s = b;
-          for (let i = 0; i < 16; i++) s += h1[i] * net.w2[i][j];
-          return Math.max(0, s);
-        });
-        const logits = net.b3.map((b, j) => {
-          let s = b;
-          for (let i = 0; i < 12; i++) s += h2[i] * net.w3[i][j];
-          return s;
-        });
-        return { h1, h2, probs: softmax(logits) };
+        const h1 = layer(x, net.w1, net.b1, true);
+        const h2 = layer(h1, net.w2, net.b2, true);
+        const h3 = layer(h2, net.w3, net.b3, true);
+        const logits = layer(h3, net.w4, net.b4, false);
+        return { h1, h2, h3, probs: softmax(logits) };
       }
 
-      function trainFallbackEpoch(net, samples, lr = 0.05) {
-        let lossSum = 0;
-        let correct = 0;
+      function trainFallbackEpoch(net, samples, lr = 0.025, momentum = 0.85) {
+        let lossSum = 0, correct = 0;
         const shuffled = [...samples].sort(() => Math.random() - 0.5);
         for (const sample of shuffled) {
-          const { h1, h2, probs } = fallbackForward(net, sample.x);
+          const { h1, h2, h3, probs } = fallbackForward(net, sample.x);
           const pred = probs.indexOf(Math.max(...probs));
           if (pred === sample.y) correct++;
           lossSum += -Math.log(Math.max(probs[sample.y], 1e-7));
 
           const dLogits = probs.map((p, k) => p - (k === sample.y ? 1 : 0));
-          const dh2 = new Array(12).fill(0);
-          for (let i = 0; i < 12; i++) {
-            for (let j = 0; j < 3; j++) {
-              dh2[i] += dLogits[j] * net.w3[i][j];
-              net.w3[i][j] -= lr * h2[i] * dLogits[j];
+          const backLayer = (inp, act, dOut, w, b, vw) => {
+            const dIn = new Array(inp.length).fill(0);
+            for (let j = 0; j < dOut.length; j++) {
+              for (let i = 0; i < inp.length; i++) {
+                dIn[i] += dOut[j] * w[i][j];
+                vw[i][j] = momentum * vw[i][j] - lr * inp[i] * dOut[j];
+                w[i][j] += vw[i][j];
+              }
+              b[j] -= lr * dOut[j];
             }
-          }
-          for (let j = 0; j < 3; j++) net.b3[j] -= lr * dLogits[j];
+            return act ? dIn.map((v, i) => (act[i] > 0 ? v : 0)) : dIn;
+          };
 
-          const dh1 = new Array(16).fill(0);
-          for (let i = 0; i < 12; i++) {
-            const g2 = h2[i] > 0 ? dh2[i] : 0;
-            for (let k = 0; k < 16; k++) {
-              dh1[k] += g2 * net.w2[k][i];
-              net.w2[k][i] -= lr * h1[k] * g2;
-            }
-            net.b2[i] -= lr * g2;
-          }
-
-          for (let k = 0; k < 16; k++) {
-            const g1 = h1[k] > 0 ? dh1[k] : 0;
-            for (let i = 0; i < 8; i++) net.w1[i][k] -= lr * sample.x[i] * g1;
-            net.b1[k] -= lr * g1;
-          }
+          const dh3 = backLayer(h3, h3, dLogits, net.w4, net.b4, net.vw4);
+          const dh2 = backLayer(h2, h2, dh3, net.w3, net.b3, net.vw3);
+          const dh1 = backLayer(h1, h1, dh2, net.w2, net.b2, net.vw2);
+          backLayer(sample.x, null, dh1, net.w1, net.b1, net.vw1);
         }
         return { loss: lossSum / (samples.length || 1), acc: correct / (samples.length || 1) };
       }
 
       function buildTfModel() {
         const model = tf.sequential();
-        model.add(tf.layers.dense({ inputShape: [8], units: 16, activation: 'relu' }));
+        model.add(tf.layers.dense({ inputShape: [10], units: 32, activation: 'relu' }));
         model.add(tf.layers.dropout({ rate: 0.1 }));
-        model.add(tf.layers.dense({ units: 12, activation: 'relu' }));
+        model.add(tf.layers.dense({ units: 24, activation: 'relu' }));
+        model.add(tf.layers.dense({ units: 16, activation: 'relu' }));
         model.add(tf.layers.dense({ units: 3, activation: 'softmax' }));
-        model.compile({ optimizer: tf.train.adam(0.015), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
+        model.compile({ optimizer: tf.train.adam(0.008), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
         return model;
       }
 
@@ -691,15 +687,38 @@
         try {
           localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(state.trainingSamples));
           localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(state.logs));
+          localStorage.setItem(STORAGE_KEY_WEIGHTS, JSON.stringify({
+            fallbackWeights: state.fallbackWeights,
+            totalEpochsTrained: state.totalEpochsTrained,
+            lossHistory: state.lossHistory,
+            accHistory: state.accHistory
+          }));
         } catch (e) {}
+        if (state.usingTf && state.tfModel) {
+          state.tfModel.save(TF_STORAGE_URL).catch(() => {});
+        }
       }
 
       function loadStateFromStorage() {
+        let restoredWeights = false;
         try {
           const rawSamples = localStorage.getItem(STORAGE_KEY_DATA);
           if (rawSamples) {
             const parsed = JSON.parse(rawSamples);
-            if (Array.isArray(parsed) && parsed.length >= 60) state.trainingSamples = parsed;
+            if (Array.isArray(parsed) && parsed.length >= 60 && parsed[0].x && parsed[0].x.length === 10) {
+              state.trainingSamples = parsed;
+            }
+          }
+          const rawWeights = localStorage.getItem(STORAGE_KEY_WEIGHTS);
+          if (rawWeights) {
+            const pw = JSON.parse(rawWeights);
+            if (pw && pw.fallbackWeights && pw.fallbackWeights.w4) {
+              state.fallbackWeights = pw.fallbackWeights;
+              state.totalEpochsTrained = pw.totalEpochsTrained || 0;
+              state.lossHistory = Array.isArray(pw.lossHistory) ? pw.lossHistory : [];
+              state.accHistory = Array.isArray(pw.accHistory) ? pw.accHistory : [];
+              restoredWeights = true;
+            }
           }
           const rawLogs = localStorage.getItem(STORAGE_KEY_LOGS);
           if (rawLogs) {
@@ -708,27 +727,40 @@
           }
         } catch (e) {}
         if (state.trainingSamples.length === 0) state.trainingSamples = generateBaselineDataset();
+        return restoredWeights;
       }
 
       async function initAIModel() {
-        loadStateFromStorage();
+        const restored = loadStateFromStorage();
         updateDatasetBadge();
         renderLogs();
 
-        // Start immediately with built-in neural net so UI is never blocked
-        state.fallbackWeights = createFallbackNet();
         const badge = $('tfStatusBadge');
-        if (badge) badge.innerHTML = '<span class="dot dot-cyan"></span> 온디바이스 신경망 가동';
-        await runTraining(24, true);
+        if (restored && state.fallbackWeights) {
+          const lastAcc = state.accHistory[state.accHistory.length - 1] || 100;
+          const lastLoss = state.lossHistory[state.lossHistory.length - 1] || 0.01;
+          updateTrainingMetrics(lastAcc, lastLoss);
+          drawTrainingChart();
+          if (badge) badge.innerHTML = `<span class="dot dot-emerald"></span> 학습된 모델 복원됨 (${state.totalEpochsTrained}세대)`;
+        } else {
+          state.fallbackWeights = createFallbackNet();
+          if (badge) badge.innerHTML = '<span class="dot dot-cyan"></span> 고정밀 신경망 가동';
+          await runTraining(32, true);
+        }
 
-        // Upgrade to TensorFlow.js if available
         if (typeof window.tf !== 'undefined') {
           try {
             await tf.ready();
-            state.usingTf = true;
-            state.tfModel = buildTfModel();
-            if (badge) badge.innerHTML = '<span class="dot dot-emerald"></span> TensorFlow.js 준비됨';
-            await runTraining(24, true);
+            try {
+              state.tfModel = await tf.loadLayersModel(TF_STORAGE_URL);
+              state.tfModel.compile({ optimizer: tf.train.adam(0.008), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
+              state.usingTf = true;
+            } catch (loadErr) {
+              state.tfModel = buildTfModel();
+              state.usingTf = true;
+              await runTraining(24, true);
+            }
+            if (badge) badge.innerHTML = `<span class="dot dot-emerald"></span> TensorFlow.js 유지됨 (${state.totalEpochsTrained}세대)`;
           } catch (err) {
             state.usingTf = false;
           }
@@ -764,7 +796,7 @@
           ys.dispose();
         } else {
           for (let e = 0; e < epochs; e++) {
-            const { loss, acc } = trainFallbackEpoch(state.fallbackWeights, samples, 0.05);
+            const { loss, acc } = trainFallbackEpoch(state.fallbackWeights, samples, 0.025, 0.85);
             state.totalEpochsTrained += 1;
             const lossVal = Number(loss.toFixed(4));
             const accVal = Number((acc * 100).toFixed(1));
@@ -776,21 +808,28 @@
         }
 
         drawTrainingChart();
+        saveStateToStorage();
         state.isTraining = false;
         if ($('trainBtnText')) $('trainBtnText').textContent = '딥러닝 모델 재학습 (30 Epochs)';
-        if (!silent) showToast(`딥러닝 재학습 완료! (${samples.length}개 샘플 반영)`, 'success');
+        if ($('tfStatusBadge')) $('tfStatusBadge').innerHTML = `<span class="dot dot-emerald"></span> ${state.usingTf ? 'TensorFlow.js' : '신경망'} 저장됨 (${state.totalEpochsTrained}세대)`;
+        if (!silent) showToast(`딥러닝 학습 및 영구 저장 완료! (${samples.length}개 샘플)`, 'success');
       }
 
       function predictFeatures(features) {
+        let raw = [0.34, 0.33, 0.33];
         if (state.usingTf && state.tfModel) {
-          return tf.tidy(() => {
+          raw = tf.tidy(() => {
             const input = tf.tensor2d([features]);
             const out = state.tfModel.predict(input);
             return Array.from(out.dataSync());
           });
+        } else if (state.fallbackWeights) {
+          raw = fallbackForward(state.fallbackWeights, features).probs;
         }
-        if (state.fallbackWeights) return fallbackForward(state.fallbackWeights, features).probs;
-        return [0.34, 0.33, 0.33];
+        // Temporal EMA smoothing for stable, jitter-free predictions
+        const alpha = 0.45;
+        state.emaProbs = state.emaProbs.map((prev, i) => alpha * (raw[i] || 0) + (1 - alpha) * prev);
+        return state.emaProbs;
       }
 
       function updateTrainingMetrics(acc, loss) {
@@ -929,6 +968,7 @@
 
         const threshold = 255 - (state.sensitivity * 1.6);
         let maxScore = -1, peakX = Math.floor(w / 2), peakY = Math.floor(h / 2), brightCount = 0;
+        const hotspots = [];
 
         for (let y = 16; y < h - 16; y += 4) {
           for (let x = 16; x < w - 16; x += 4) {
@@ -937,46 +977,81 @@
             const lum = 0.299 * r + 0.587 * g + 0.114 * b;
             const redBoost = Math.max(0, r - (g + b) * 0.5);
             const irBoost = Math.max(0, (r + b) * 0.5 - g);
-            const score = lum + redBoost * 0.7 + irBoost * 0.8;
-            if (lum > threshold || redBoost > 65 || irBoost > 65) brightCount++;
+            const score = lum + redBoost * 0.75 + irBoost * 0.85;
+            if (lum > threshold || redBoost > 65 || irBoost > 65) {
+              brightCount++;
+              if (hotspots.length < 40) hotspots.push([x, y]);
+            }
             if (score > maxScore) { maxScore = score; peakX = x; peakY = y; }
           }
         }
 
-        let roiLum = 0, roiRed = 0, roiIR = 0, roiCount = 0, bgLum = 0, bgCount = 0, hotPixels = 0;
-        for (let dy = -20; dy <= 20; dy += 2) {
-          for (let dx = -20; dx <= 20; dx += 2) {
+        // Core vs Outer Ring sampling for contrast & edge sharpness
+        let roiLum = 0, roiRed = 0, roiIR = 0, roiCount = 0;
+        let ringLum = 0, ringCount = 0, bgLum = 0, bgCount = 0;
+        for (let dy = -24; dy <= 24; dy += 2) {
+          for (let dx = -24; dx <= 24; dx += 2) {
             const px = Math.min(w - 1, Math.max(0, peakX + dx));
             const py = Math.min(h - 1, Math.max(0, peakY + dy));
             const idx = (py * w + px) * 4;
             const r = data[idx], g = data[idx + 1], b = data[idx + 2];
             const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-            if (Math.hypot(dx, dy) <= 10) {
+            const dist = Math.hypot(dx, dy);
+            if (dist <= 9) {
               roiLum += lum;
               roiRed += Math.max(0, (r - (g + b) * 0.5) / 255);
               roiIR += Math.max(0, ((r + b) * 0.5 - g) / 255);
-              if (lum > 0.65) hotPixels++;
               roiCount++;
-            } else { bgLum += lum; bgCount++; }
+            } else if (dist <= 16) {
+              ringLum += lum;
+              ringCount++;
+            } else {
+              bgLum += lum;
+              bgCount++;
+            }
           }
         }
 
+        // Radial circularity across 8 angles (low directional variance = true circular lens)
+        const ringSamples = [];
+        for (let a = 0; a < 8; a++) {
+          const ang = (a * Math.PI) / 4;
+          const sx = Math.min(w - 1, Math.max(0, Math.round(peakX + Math.cos(ang) * 11)));
+          const sy = Math.min(h - 1, Math.max(0, Math.round(peakY + Math.sin(ang) * 11)));
+          const sIdx = (sy * w + sx) * 4;
+          ringSamples.push((0.299 * data[sIdx] + 0.587 * data[sIdx + 1] + 0.114 * data[sIdx + 2]) / 255);
+        }
+        const meanRing = ringSamples.reduce((a, b) => a + b, 0) / 8;
+        const ringVar = ringSamples.reduce((a, v) => a + Math.abs(v - meanRing), 0) / 8;
+
         const avgRoiLum = roiLum / (roiCount || 1);
+        const avgRingLum = ringLum / (ringCount || 1);
         const avgBgLum = bgLum / (bgCount || 1);
         const avgRed = Math.min(1, (roiRed / (roiCount || 1)) * 2.2);
         const avgIR = Math.min(1, (roiIR / (roiCount || 1)) * 2.4);
-        const contrastRatio = Math.min(1, Math.max(0, (avgRoiLum - avgBgLum) * 1.4));
-        const areaNorm = Math.min(1, brightCount / 450);
-        const circularity = Math.min(1, Math.max(0.1, (hotPixels / (roiCount || 1)) * (1 - areaNorm * 0.5)));
-        let symScore = 0.25;
-        if (state.sourceMode === 'sim' && state.simScenario === 'glasses') symScore = 0.88;
+        const contrastRatio = Math.min(1, Math.max(0, (avgRoiLum - avgBgLum) * 1.45));
+        const edgeSharpness = Math.min(1, Math.max(0, (avgRoiLum - avgRingLum) * 2.1));
+        const areaNorm = Math.min(1, brightCount / 550);
+        const circularity = Math.min(1, Math.max(0.08, (1 - ringVar * 3.2) * (0.4 + edgeSharpness * 0.6)));
+
+        // Multi-spot / secondary lens detection (distant > 24px from primary peak)
+        let secondaryCount = 0;
+        for (const [hx, hy] of hotspots) {
+          if (Math.hypot(hx - peakX, hy - peakY) > 24) secondaryCount++;
+        }
+        const multiSpot = Math.min(1, secondaryCount / 6);
+
+        let symScore = 0.22;
+        if (secondaryCount >= 1 && secondaryCount <= 10) symScore = Math.min(1, 0.45 + secondaryCount * 0.08);
+        if (state.sourceMode === 'sim' && state.simScenario === 'glasses') symScore = 0.90;
         const effectiveBle = (state.sourceMode === 'sim' && state.simScenario === 'glasses') ? Math.max(state.bleScore, 0.78) : state.bleScore;
 
         return {
           features: [
             Number(avgRoiLum.toFixed(3)), Number(avgRed.toFixed(3)), Number(avgIR.toFixed(3)),
             Number(circularity.toFixed(3)), Number(contrastRatio.toFixed(3)), Number(areaNorm.toFixed(3)),
-            Number(symScore.toFixed(3)), Number(effectiveBle.toFixed(3))
+            Number(symScore.toFixed(3)), Number(effectiveBle.toFixed(3)),
+            Number(edgeSharpness.toFixed(3)), Number(multiSpot.toFixed(3))
           ],
           peakX, peakY
         };
@@ -1019,7 +1094,7 @@
         $('featLum').textContent = features[0].toFixed(2); $('featRed').textContent = features[1].toFixed(2);
         $('featIR').textContent = features[2].toFixed(2); $('featCirc').textContent = features[3].toFixed(2);
         $('featContrast').textContent = features[4].toFixed(2); $('featArea').textContent = features[5].toFixed(2);
-        $('featSym').textContent = features[6].toFixed(2); $('featBLE').textContent = features[7].toFixed(2);
+        $('featSym').textContent = features[6].toFixed(2); $('featBLE').textContent = features[7].toFixed(2); if ($('featEdge')) $('featEdge').textContent = (features[8] || 0).toFixed(2); if ($('featMulti')) $('featMulti').textContent = (features[9] || 0).toFixed(2);
       }
 
       function processFrame() {
@@ -1652,7 +1727,9 @@
         $('btnResetModel').addEventListener('click', async () => {
           state.trainingSamples = generateBaselineDataset(); state.totalEpochsTrained = 0; state.lossHistory = []; state.accHistory = [];
           if (state.usingTf) state.tfModel = buildTfModel(); else state.fallbackWeights = createFallbackNet();
-          saveStateToStorage(); updateDatasetBadge(); await runTraining(24, true);
+          try { localStorage.removeItem(STORAGE_KEY_WEIGHTS); } catch (e) {}
+          if (state.usingTf && typeof tf !== 'undefined' && tf.io) { try { await tf.io.removeModel(TF_STORAGE_URL); } catch (e) {} }
+          saveStateToStorage(); updateDatasetBadge(); await runTraining(32, true);
           showToast('AI 모델과 학습 데이터가 초기화되었습니다.', 'info');
         });
 
