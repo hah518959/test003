@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>OptixAI — 초소형 카메라 &amp; AI 안경 딥러닝 탐지기</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -240,6 +239,9 @@
   </style>
 </head>
 <body>
+  <div id="jsBlockedBanner" style="background:#7f1d1d; color:#fecaca; padding:10px 16px; font-size:12px; text-align:center; border-bottom:1px solid #ef4444;">
+    이 뷰어(예: 아이폰 파일 앱 미리보기)에서는 스크립트가 차단되어 버튼이 작동하지 않을 수 있습니다. <strong>Safari / Chrome</strong> 또는 <strong>https:// 웹 주소</strong>에서 열어주세요.
+  </div>
   <div id="toastContainer" class="toast-container"></div>
 
   <header class="app-header">
@@ -289,50 +291,6 @@
         </div>
       </div>
 
-      <div class="card-flush">
-        <div class="vf-header">
-          <div style="display:flex; align-items:center; gap:8px; font-size:12px;">
-            <span id="liveDot" class="dot dot-cyan"></span>
-            <span id="viewfinderStatus" style="font-weight:500; color:#cbd5e1;">시뮬레이션 랩 가동 중 — 실시간 AI 추론</span>
-          </div>
-          <div class="filter-pills">
-            <button data-filter="fusion" type="button" class="filter-btn active">통합 AI</button>
-            <button data-filter="optical" type="button" class="filter-btn">650nm 적색 필터</button>
-            <button data-filter="ir" type="button" class="filter-btn">IR 적외선 강조</button>
-          </div>
-        </div>
-
-        <div class="stage-wrap">
-          <video id="cameraVideo" playsinline muted autoplay class="hidden"></video>
-          <canvas id="visionCanvas" width="640" height="360"></canvas>
-          <div id="scanLineOverlay" class="scan-line"></div>
-
-          <div id="hudPredictionPill" class="hud-pill">
-            <span id="hudClassDot" class="dot dot-rose"></span>
-            <span id="hudClassText" style="color:#fff;">분석 중...</span>
-            <span id="hudConfText" class="mono c-cyan">0%</span>
-          </div>
-        </div>
-
-        <div class="sens-bar">
-          <span style="color:#94a3b8; flex-shrink:0;">광학 탐지 민감도</span>
-          <div class="sens-range-wrap">
-            <input id="sensitivitySlider" type="range" min="15" max="95" value="62" />
-            <span id="sensitivityVal" class="mono c-cyan" style="width:36px; text-align:right; flex-shrink:0;">62%</span>
-          </div>
-        </div>
-
-        <div id="simScenarioBar" class="sim-bar">
-          <span class="muted-xs" style="font-weight:500;">시뮬레이션 테스트 장면:</span>
-          <div class="btn-group">
-            <button data-sim="pinhole" type="button" class="btn sim-btn btn-active-rose">1. 핀홀 초소형 카메라</button>
-            <button data-sim="glasses" type="button" class="btn sim-btn">2. AI 스마트안경</button>
-            <button data-sim="ir_night" type="button" class="btn sim-btn">3. 야간 IR 투시</button>
-            <button data-sim="glare" type="button" class="btn sim-btn">4. 일반 조명 반사(오탐 테스트)</button>
-          </div>
-        </div>
-      </div>
-
       <!-- Phone -> PC WebRTC Bridge -->
       <div id="remoteBridgeCard" class="card hidden" style="border-color: rgba(6,182,212,0.4); display:flex; flex-direction:column; gap:12px;">
         <div class="toolbar" style="border-bottom:1px solid #1e293b; padding-bottom:10px;">
@@ -371,6 +329,50 @@
         </div>
       </div>
 
+      <div class="card-flush">
+        <div class="vf-header">
+          <div style="display:flex; align-items:center; gap:8px; font-size:12px;">
+            <span id="liveDot" class="dot dot-cyan"></span>
+            <span id="viewfinderStatus" style="font-weight:500; color:#cbd5e1;">시뮬레이션 랩 가동 중 — 실시간 AI 추론</span>
+          </div>
+          <div class="filter-pills">
+            <button data-filter="fusion" type="button" class="filter-btn active">통합 AI</button>
+            <button data-filter="optical" type="button" class="filter-btn">650nm 적색 필터</button>
+            <button data-filter="ir" type="button" class="filter-btn">IR 적외선 강조</button>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <video id="cameraVideo" playsinline muted autoplay style="position:absolute; width:2px; height:2px; opacity:0.001; pointer-events:none; left:0; top:0;"></video>
+          <canvas id="visionCanvas" width="640" height="360"></canvas>
+          <div id="scanLineOverlay" class="scan-line"></div>
+
+          <div id="hudPredictionPill" class="hud-pill">
+            <span id="hudClassDot" class="dot dot-rose"></span>
+            <span id="hudClassText" style="color:#fff;">분석 중...</span>
+            <span id="hudConfText" class="mono c-cyan">0%</span>
+          </div>
+        </div>
+
+        <div class="sens-bar">
+          <span style="color:#94a3b8; flex-shrink:0;">광학 탐지 민감도</span>
+          <div class="sens-range-wrap">
+            <input id="sensitivitySlider" type="range" min="15" max="95" value="62" />
+            <span id="sensitivityVal" class="mono c-cyan" style="width:36px; text-align:right; flex-shrink:0;">62%</span>
+          </div>
+        </div>
+
+        <div id="simScenarioBar" class="sim-bar">
+          <span class="muted-xs" style="font-weight:500;">시뮬레이션 테스트 장면:</span>
+          <div class="btn-group">
+            <button data-sim="pinhole" type="button" class="btn sim-btn btn-active-rose">1. 핀홀 초소형 카메라</button>
+            <button data-sim="glasses" type="button" class="btn sim-btn">2. AI 스마트안경</button>
+            <button data-sim="ir_night" type="button" class="btn sim-btn">3. 야간 IR 투시</button>
+            <button data-sim="glare" type="button" class="btn sim-btn">4. 일반 조명 반사(오탐 테스트)</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Verdict & Features -->
       <div class="card" style="display:flex; flex-direction:column; gap:12px;">
         <div class="toolbar">
@@ -388,7 +390,7 @@
           </div>
           <div class="sub-box">
             <div class="prob-row">
-              <span class="c-rose" style="font-weight:600;">초소형 카메라 의심</span>
+              <span class="c-rose" style="font-weight:600;">초소형·일반 카메라 의심</span>
               <span id="probMicro" class="mono" style="color:#fff; font-weight:700;">0%</span>
             </div>
             <div class="progress-track"><div id="barMicro" class="progress-fill" style="width:0%; background:#f43f5e;"></div></div>
@@ -549,10 +551,18 @@
         peer: null,
         peerConn: null,
         remoteStream: null,
-        remoteTorchOn: false
+        remoteTorchOn: false,
+        isSendingRemote: false,
+        remoteFrameImg: null,
+        remoteFrameTimer: null,
+        useCompatStream: false,
+        useLocalRelay: false,
+        relayPollActive: false,
+        relayCmdTimer: null
       };
 
-      const CLASS_LABELS = ['정상 / 단순 반사', '초소형 카메라 의심', 'AI 스마트안경 의심'];
+      const CLASS_LABELS = ['정상 / 단순 반사', '카메라 의심 (초소형·일반)', 'AI 스마트안경 의심'];
+      const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const $ = (id) => document.getElementById(id);
 
       function showToast(message, type = 'info') {
@@ -571,14 +581,21 @@
       function generateBaselineDataset() {
         const samples = [];
         const rand = (min, max) => min + Math.random() * (max - min);
+        // Class 0: Normal / Broad Glare (irregular shape, lower contrast)
         for (let i = 0; i < 40; i++) {
-          samples.push({ x: [rand(0.45, 0.95), rand(0.02, 0.25), rand(0.02, 0.20), rand(0.15, 0.55), rand(0.15, 0.45), rand(0.45, 0.95), rand(0.05, 0.30), rand(0.00, 0.15)], y: 0 });
+          samples.push({ x: [rand(0.40, 0.95), rand(0.00, 0.22), rand(0.00, 0.18), rand(0.08, 0.42), rand(0.10, 0.38), rand(0.45, 0.95), rand(0.05, 0.30), rand(0.00, 0.15)], y: 0 });
         }
-        for (let i = 0; i < 40; i++) {
-          samples.push({ x: [rand(0.70, 1.00), rand(0.55, 0.95), rand(0.35, 0.95), rand(0.72, 0.98), rand(0.68, 0.98), rand(0.08, 0.32), rand(0.40, 0.75), rand(0.00, 0.20)], y: 1 });
+        // Class 1a: Pinhole / Micro-Camera (tiny sharp spot, red/IR)
+        for (let i = 0; i < 20; i++) {
+          samples.push({ x: [rand(0.70, 1.00), rand(0.50, 0.95), rand(0.30, 0.95), rand(0.70, 0.98), rand(0.65, 0.98), rand(0.08, 0.32), rand(0.40, 0.75), rand(0.00, 0.20)], y: 1 });
         }
+        // Class 1b: Smartphone / Exposed Circular Camera Lens (medium spot, high circularity & contrast even without red filter)
+        for (let i = 0; i < 20; i++) {
+          samples.push({ x: [rand(0.60, 0.98), rand(0.12, 0.75), rand(0.05, 0.45), rand(0.62, 0.96), rand(0.52, 0.92), rand(0.18, 0.58), rand(0.35, 0.75), rand(0.00, 0.20)], y: 1 });
+        }
+        // Class 2: AI Smart Glasses
         for (let i = 0; i < 40; i++) {
-          samples.push({ x: [rand(0.55, 0.92), rand(0.42, 0.85), rand(0.10, 0.40), rand(0.60, 0.90), rand(0.50, 0.85), rand(0.12, 0.38), rand(0.68, 0.98), rand(0.45, 1.00)], y: 2 });
+          samples.push({ x: [rand(0.55, 0.92), rand(0.40, 0.85), rand(0.10, 0.40), rand(0.60, 0.90), rand(0.50, 0.85), rand(0.12, 0.38), rand(0.68, 0.98), rand(0.45, 1.00)], y: 2 });
         }
         return samples;
       }
@@ -1012,9 +1029,25 @@
         const w = canvas.width, h = canvas.height;
         state.frameTick++;
 
-        if ((state.sourceMode === 'live' && state.stream) || (state.sourceMode === 'remote' && state.remoteStream)) {
+        if (state.sourceMode === 'remote' && state.remoteStream && $('cameraVideo').readyState >= 2 && $('cameraVideo').videoWidth > 0) {
+          ctx.drawImage($('cameraVideo'), 0, 0, w, h);
+        } else if (state.sourceMode === 'remote' && state.remoteFrameImg) {
+          ctx.drawImage(state.remoteFrameImg, 0, 0, w, h);
+        } else if ((state.sourceMode === 'live' && state.stream) || (state.sourceMode === 'remote' && state.remoteStream)) {
           const video = $('cameraVideo');
-          if (video.readyState >= 2) ctx.drawImage(video, 0, 0, w, h);
+          if (video.readyState >= 2 && video.videoWidth > 0) {
+            ctx.drawImage(video, 0, 0, w, h);
+          } else {
+            ctx.fillStyle = '#070b14';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('카메라 영상 프레임 디코딩 중...', w / 2, h / 2);
+            ctx.textAlign = 'left';
+            state.animFrameId = requestAnimationFrame(processFrame);
+            return;
+          }
         } else if (state.sourceMode === 'image' && state.uploadedImage) {
           ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, w, h);
           const scale = Math.min(w / state.uploadedImage.width, h / state.uploadedImage.height);
@@ -1024,11 +1057,28 @@
           drawSimulationScene(ctx, w, h, state.frameTick);
         }
 
-        const { features, peakX, peakY } = extractOpticalFeatures(ctx, w, h);
-        const probs = predictFeatures(features);
-        state.lastFeatures = features; state.lastProbs = probs;
-        drawDetectionOverlay(ctx, peakX, peakY, probs);
-        if (state.frameTick % 4 === 0) updateVerdictUI(features, probs);
+        // Skip heavy pixel/neural analysis on phone while streaming to PC so video stays fast
+        if (state.isSendingRemote) {
+          if (state.frameTick % 15 === 0) {
+            $('hudClassText').textContent = 'PC로 영상 송신 중 (절전 모드)';
+            $('hudConfText').textContent = 'LIVE';
+          }
+          state.animFrameId = requestAnimationFrame(processFrame);
+          return;
+        }
+
+        // Run optical + AI inference every 2nd frame for smooth 30fps performance
+        if (state.frameTick % 2 === 0 || state.sourceMode === 'sim') {
+          const { features, peakX, peakY } = extractOpticalFeatures(ctx, w, h);
+          const probs = predictFeatures(features);
+          state.lastFeatures = features; state.lastProbs = probs;
+          state.lastPeak = { x: peakX, y: peakY };
+          drawDetectionOverlay(ctx, peakX, peakY, probs);
+          if (state.frameTick % 4 === 0) updateVerdictUI(features, probs);
+        } else {
+          const lp = state.lastPeak || { x: w / 2, y: h / 2 };
+          drawDetectionOverlay(ctx, lp.x, lp.y, state.lastProbs);
+        }
         state.animFrameId = requestAnimationFrame(processFrame);
       }
 
@@ -1036,7 +1086,9 @@
       async function startLiveCamera() {
         stopCameraStream();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('카메라 접근은 https:// 웹 주소에서만 지원됩니다. 사진 업로드나 시뮬레이션을 이용하세요.', 'warn');
+          const msg = '카메라 차단됨: https:// 웹 주소(Safari/Chrome)에서 열어야 실시간 카메라가 켜집니다.';
+          if ($('viewfinderStatus')) $('viewfinderStatus').textContent = msg;
+          showToast(msg, 'warn');
           return;
         }
         try {
@@ -1060,11 +1112,19 @@
           }
           showToast('실시간 카메라가 연결되었습니다.', 'success');
         } catch (err) {
-          showToast('카메라 권한이 거부되었거나 지원되지 않는 환경입니다.', 'error');
+          const msg = `카메라 실행 실패 (${err && err.name ? err.name : '권한 거부'}) — 브라우저 카메라 권한을 허용하세요.`;
+          if ($('viewfinderStatus')) $('viewfinderStatus').textContent = msg;
+          showToast(msg, 'error');
         }
       }
 
       function stopCameraStream() {
+        const video = $('cameraVideo');
+        if (video) {
+          video.style.width = '2px';
+          video.style.height = '2px';
+          video.style.opacity = '0.001';
+        }
         if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
         state.torchOn = false;
         if ($('torchLabel')) $('torchLabel').textContent = '플래시 OFF';
@@ -1108,9 +1168,14 @@
       }
 
       function cleanupPeer() {
+        state.relayPollActive = false;
+        if (state.relayCmdTimer) { clearInterval(state.relayCmdTimer); state.relayCmdTimer = null; }
+        if (state.remoteFrameTimer) { clearInterval(state.remoteFrameTimer); state.remoteFrameTimer = null; }
         if (state.peerConn) { try { state.peerConn.close(); } catch (e) {} state.peerConn = null; }
         if (state.peer) { try { state.peer.destroy(); } catch (e) {} state.peer = null; }
         if (state.remoteStream) { state.remoteStream.getTracks().forEach((t) => t.stop()); state.remoteStream = null; }
+        state.remoteFrameImg = null;
+        state.isSendingRemote = false;
         state.remoteTorchOn = false;
         if ($('btnRemoteTorch')) {
           $('btnRemoteTorch').disabled = true;
@@ -1121,6 +1186,49 @@
       }
 
       function startPcHost() {
+        if (state.useLocalRelay) {
+          cleanupPeer();
+          const code = String(Math.floor(1000 + Math.random() * 9000));
+          $('pcRoomCode').textContent = code;
+          if ($('btnCopyJoinLink')) $('btnCopyJoinLink').disabled = false;
+          $('btnRemoteTorch').disabled = false;
+          $('btnRemoteTorch').className = 'btn btn-active-amber';
+          $('pcPeerStatus').textContent = `로컬 Wi-Fi 직접 중계 대기 중 (코드: ${code}) — WebRTC 차단 없음`;
+          showToast(`로컬 Wi-Fi 수신 대기 시작! 코드: ${code}`, 'info');
+
+          state.relayPollActive = true;
+          let lastSeq = 0;
+          let recvCount = 0;
+          const pollLoop = async () => {
+            while (state.relayPollActive) {
+              try {
+                const res = await fetch(`/api/frame?code=${encodeURIComponent(code)}&since=${lastSeq}`, { cache: 'no-store' });
+                if (res.status === 200) {
+                  const seqHdr = Number(res.headers.get('X-Frame-Seq') || '0');
+                  if (seqHdr > lastSeq) lastSeq = seqHdr;
+                  const blob = await res.blob();
+                  const objUrl = URL.createObjectURL(blob);
+                  const img = new Image();
+                  img.onload = () => {
+                    if (state.remoteFrameImg && state.remoteFrameImg.src && state.remoteFrameImg.src.startsWith('blob:')) {
+                      URL.revokeObjectURL(state.remoteFrameImg.src);
+                    }
+                    state.remoteFrameImg = img;
+                    state.sourceMode = 'remote';
+                    recvCount++;
+                    $('viewfinderStatus').textContent = `로컬 Wi-Fi 실시간 수신 중 (${recvCount}프레임)`;
+                    $('pcPeerStatus').textContent = `연결 완료! 로컬 Wi-Fi 직접 중계 AI 분석 중 (코드: ${code})`;
+                    updateSourceButtons('remote');
+                  };
+                  img.src = objUrl;
+                }
+              } catch (e) {}
+              await new Promise((r) => setTimeout(r, 65));
+            }
+          };
+          pollLoop();
+          return;
+        }
         if (typeof window.Peer === 'undefined') {
           showToast('WebRTC 라이브러리(PeerJS)를 불러오지 못했습니다. 네트워크를 확인하세요.', 'error');
           return;
@@ -1144,9 +1252,27 @@
           peer.on('connection', (conn) => {
             state.peerConn = conn;
             conn.on('open', () => {
-              $('pcPeerStatus').textContent = '3/3 제어 채널 연결됨 — 영상 스트림 수신 중...';
+              $('pcPeerStatus').textContent = '3/3 제어 채널 연결됨 — 영상 수신 대기 중...';
               $('btnRemoteTorch').disabled = false;
               $('btnRemoteTorch').className = 'btn btn-active-amber';
+            });
+            conn.on('data', (msg) => {
+              if (msg && msg.type === 'frame' && msg.data) {
+                const video = $('cameraVideo');
+                if (state.remoteStream && video.readyState >= 2 && video.videoWidth > 0) {
+                  try { conn.send({ type: 'media_ok' }); } catch (e) {}
+                  return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                  state.remoteFrameImg = img;
+                  state.sourceMode = 'remote';
+                  $('viewfinderStatus').textContent = `휴대폰 실시간 영상 수신 중 (코드: ${code})`;
+                  $('pcPeerStatus').textContent = `연결 완료! 실시간 AI 분석 중 (코드: ${code})`;
+                  updateSourceButtons('remote');
+                };
+                img.src = msg.data;
+              }
             });
             conn.on('close', () => {
               $('pcPeerStatus').textContent = `연결 끊김 — 재연결 대기 중 (코드: ${code})`;
@@ -1166,15 +1292,24 @@
             }
             call.on('stream', async (remoteStream) => {
               stopCameraStream();
-              state.remoteStream = remoteStream;
-              state.sourceMode = 'remote';
               const video = $('cameraVideo');
+              video.muted = true;
+              video.setAttribute('playsinline', '');
               video.srcObject = remoteStream;
+              const activateVideoIfReady = () => {
+                if (video.videoWidth > 0 && video.readyState >= 2) {
+                  state.remoteStream = remoteStream;
+                  state.sourceMode = 'remote';
+                  $('viewfinderStatus').textContent = `휴대폰 실시간 영상 수신 중 (코드: ${code})`;
+                  $('pcPeerStatus').textContent = `연결 완료! 실시간 AI 분석 중 (코드: ${code})`;
+                  updateSourceButtons('remote');
+                }
+              };
+              video.onloadeddata = activateVideoIfReady;
+              video.onplaying = activateVideoIfReady;
               try { await video.play(); } catch (e) {}
-              $('viewfinderStatus').textContent = `휴대폰 실시간 영상 수신 중 (코드: ${code})`;
-              $('pcPeerStatus').textContent = `연결 완료! 휴대폰 카메라 실시간 AI 분석 중 (코드: ${code})`;
-              updateSourceButtons('remote');
-              showToast('휴대폰 카메라 영상이 PC로 연결되었습니다!', 'success');
+              activateVideoIfReady();
+              $('pcPeerStatus').textContent = `3/3 영상 채널 열림 — 프레임 수신 대기 중 (코드: ${code})`;
             });
           });
 
@@ -1193,7 +1328,7 @@
           showToast('PC 화면에 표시된 4자리 숫자 코드를 입력하세요.', 'warn');
           return;
         }
-        if (typeof window.Peer === 'undefined') {
+        if (!state.useLocalRelay && typeof window.Peer === 'undefined') {
           showToast('PeerJS 라이브러리를 불러오지 못했습니다.', 'error');
           return;
         }
@@ -1207,53 +1342,127 @@
 
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment', width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 30 } },
+            video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 } },
             audio: false
           });
           state.stream = stream;
           state.sourceMode = 'live';
+          state.isSendingRemote = true;
           const video = $('cameraVideo');
+          video.muted = true;
+          video.setAttribute('playsinline', '');
+          video.setAttribute('webkit-playsinline', '');
+          video.style.width = '100%';
+          video.style.height = '100%';
+          video.style.opacity = '1';
+          video.style.objectFit = 'contain';
           video.srcObject = stream;
           await video.play();
+
+          if (state.useLocalRelay) {
+            const relayCanvas = document.createElement('canvas');
+            relayCanvas.width = 480;
+            relayCanvas.height = 270;
+            const relayCtx = relayCanvas.getContext('2d');
+            let sentCount = 0;
+            let uploading = false;
+            $('phonePeerStatus').textContent = `로컬 Wi-Fi로 PC(${code})에 직접 전송 중!`;
+            showToast('로컬 Wi-Fi 직접 영상 전송을 시작했습니다!', 'success');
+
+            state.remoteFrameTimer = setInterval(() => {
+              if (uploading || video.readyState < 2 || video.videoWidth <= 0) return;
+              uploading = true;
+              relayCtx.drawImage(video, 0, 0, 480, 270);
+              relayCanvas.toBlob(async (blob) => {
+                try {
+                  if (blob) {
+                    await fetch(`/api/frame?code=${encodeURIComponent(code)}`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'image/jpeg' },
+                      body: blob
+                    });
+                    sentCount++;
+                    if (sentCount % 10 === 0) {
+                      $('phonePeerStatus').textContent = `로컬 Wi-Fi 전송 중 (${sentCount}프레임)`;
+                    }
+                  }
+                } catch (e) {}
+                uploading = false;
+              }, 'image/jpeg', 0.55);
+            }, 80);
+
+            state.relayCmdTimer = setInterval(async () => {
+              try {
+                const res = await fetch(`/api/cmd?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+                if (res.ok) {
+                  const cmd = await res.json();
+                  const track = stream.getVideoTracks()[0];
+                  if (track) {
+                    await track.applyConstraints({ advanced: [{ torch: Boolean(cmd.torch) }] }).catch(() => {});
+                  }
+                }
+              } catch (e) {}
+            }, 500);
+            return;
+          }
+
+          // Offscreen canvas for reliable low-latency JPEG frame fallback
+          const sendCanvas = document.createElement('canvas');
+          sendCanvas.width = 360;
+          sendCanvas.height = 202;
+          const sendCtx = sendCanvas.getContext('2d');
+          let sentFrames = 0;
 
           $('phonePeerStatus').textContent = '2/4 시그널링 서버 접속 중...';
           const peer = new Peer({ config: ICE_CONFIG, debug: 1 });
           state.peer = peer;
           const targetId = `optixai-${code}`;
           let callPlaced = false;
+          let mediaConnected = false;
 
-          const placeMediaCall = () => {
+          const startFrameStream = (conn) => {
+            if (state.remoteFrameTimer) return;
+            $('phonePeerStatus').textContent = `4/4 PC(${code})로 실시간 영상 전송 중!`;
+            state.remoteFrameTimer = setInterval(() => {
+              if (!conn || !conn.open || mediaConnected) return;
+              if (video.readyState >= 2 && video.videoWidth > 0) {
+                sendCtx.drawImage(video, 0, 0, 360, 202);
+                try {
+                  const dataUrl = sendCanvas.toDataURL('image/jpeg', 0.45);
+                  conn.send({ type: 'frame', data: dataUrl });
+                  sentFrames++;
+                  if (sentFrames % 10 === 0) {
+                    $('phonePeerStatus').textContent = `4/4 PC(${code}) 전송 중 (${sentFrames}프레임)`;
+                  }
+                } catch (e) {}
+              }
+            }, 100); // ~10 fps lightweight frames (<10KB each)
+          };
+
+          const placeMediaCall = (conn) => {
             if (callPlaced || !state.peer) return;
             callPlaced = true;
-            $('phonePeerStatus').textContent = `3/4 PC(${code})로 영상 스트림 연결 중...`;
-            const call = peer.call(targetId, stream);
-            if (call && call.peerConnection) {
-              call.peerConnection.oniceconnectionstatechange = () => {
-                const ice = call.peerConnection.iceConnectionState;
-                if (ice === 'connected' || ice === 'completed') {
-                  $('phonePeerStatus').textContent = `4/4 PC(${code})로 실시간 영상 전송 중!`;
-                } else if (ice === 'failed') {
-                  $('phonePeerStatus').textContent = '전송 실패(NAT/방화벽) — PC와 같은 Wi-Fi 연결 후 다시 시도하세요.';
-                  showToast('영상 전송이 네트워크에 의해 차단되었습니다. 같은 Wi-Fi를 사용해 보세요.', 'warn');
-                }
-              };
-            }
+            startFrameStream(conn);
+            try { peer.call(targetId, stream); } catch (e) {}
           };
 
           peer.on('open', () => {
             const conn = peer.connect(targetId, { reliable: true });
             state.peerConn = conn;
-            const fallbackTimer = setTimeout(placeMediaCall, 1500);
+            const fallbackTimer = setTimeout(() => placeMediaCall(conn), 1500);
 
             conn.on('open', () => {
               clearTimeout(fallbackTimer);
-              placeMediaCall();
-              $('phonePeerStatus').textContent = `4/4 PC(${code})와 연결됨! 실시간 전송 중`;
-              showToast('PC와 연결되어 카메라 전송을 시작했습니다!', 'success');
+              placeMediaCall(conn);
+              showToast('PC와 연결되었습니다! 실시간 영상을 전송합니다.', 'success');
             });
 
             conn.on('data', async (msg) => {
-              if (msg && msg.type === 'torch') {
+              if (msg && msg.type === 'media_ok') {
+                mediaConnected = true;
+                if (state.remoteFrameTimer) { clearInterval(state.remoteFrameTimer); state.remoteFrameTimer = null; }
+                $('phonePeerStatus').textContent = `4/4 PC(${code})로 고화질 WebRTC 전송 중!`;
+              } else if (msg && msg.type === 'torch') {
                 const track = stream.getVideoTracks()[0];
                 if (track) {
                   try { await track.applyConstraints({ advanced: [{ torch: Boolean(msg.value) }] }); } catch (e) {}
@@ -1342,7 +1551,32 @@
         showToast('현재 AI 판정 결과가 기록되었습니다.', 'success');
       }
 
+      function loadExternalScript(src) {
+        return new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve(true);
+          s.onerror = () => resolve(false);
+          document.head.appendChild(s);
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', () => {
+        const jsBanner = $('jsBlockedBanner');
+        if (jsBanner) jsBanner.classList.add('hidden');
+        if (window.location.protocol === 'https:' || window.location.protocol === 'http:') {
+          fetch('/api/ping', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+              if (data && data.ok && data.mode === 'local_relay') {
+                state.useLocalRelay = true;
+                if ($('pcPeerStatus')) $('pcPeerStatus').textContent = '로컬 Wi-Fi 직접 중계 모드 감지됨 (방화벽 차단 없음)';
+              }
+            })
+            .catch(() => {});
+        }
+        loadExternalScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
         initAIModel();
 
         $('btnSourceLive').addEventListener('click', () => { $('remoteBridgeCard').classList.add('hidden'); startLiveCamera(); });
@@ -1352,7 +1586,18 @@
           $('viewfinderStatus').textContent = '시뮬레이션 랩 가동 중 — 실시간 AI 추론'; updateSourceButtons('sim');
         });
         $('btnSourceRemote').addEventListener('click', () => {
-          $('simScenarioBar').classList.add('hidden'); $('remoteBridgeCard').classList.remove('hidden'); updateSourceButtons('remote');
+          stopCameraStream();
+          if (state.sourceMode === 'live') state.sourceMode = 'sim';
+          $('simScenarioBar').classList.add('hidden');
+          $('remoteBridgeCard').classList.remove('hidden');
+          updateSourceButtons('remote');
+          if (window.innerWidth < 768) {
+            $('panelRolePhone').classList.remove('hidden');
+            $('panelRolePc').classList.add('hidden');
+            $('btnRolePhone').classList.add('active');
+            $('btnRolePc').classList.remove('active');
+          }
+          $('remoteBridgeCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
         $('btnFlipCamera').addEventListener('click', () => { state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment'; startLiveCamera(); });
         $('btnTorchToggle').addEventListener('click', toggleTorch);
@@ -1451,10 +1696,18 @@
           }
         } catch (e) {}
         $('btnRemoteTorch').addEventListener('click', () => {
-          if (!state.peerConn) return;
           state.remoteTorchOn = !state.remoteTorchOn;
-          state.peerConn.send({ type: 'torch', value: state.remoteTorchOn });
           $('remoteTorchLabel').textContent = state.remoteTorchOn ? '원격 플래시 ON' : '원격 플래시 OFF';
+          if (state.useLocalRelay) {
+            const code = ($('pcRoomCode').textContent || '').trim();
+            fetch(`/api/cmd?code=${encodeURIComponent(code)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ torch: state.remoteTorchOn })
+            }).catch(() => {});
+            return;
+          }
+          if (state.peerConn) state.peerConn.send({ type: 'torch', value: state.remoteTorchOn });
         });
 
         $('tabBtnBle').addEventListener('click', () => {
