@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OptixAI — 초소형 카메라 &amp; AI 안경 딥러닝 탐지기</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, label, input { font-family: inherit; touch-action: manipulation; }
+    .hidden { display: none !important; }
+
+    /* Toast */
+    .toast-container {
+      position: fixed; top: 16px; right: 16px; z-index: 60;
+      display: flex; flex-direction: column; gap: 8px; max-width: 340px; pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto; padding: 10px 14px; border-radius: 12px; border: 1px solid #334155;
+      background: rgba(15, 23, 42, 0.95); font-size: 12px; font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5); transition: opacity 0.3s;
+    }
+    .toast-info { border-color: rgba(6,182,212,0.5); color: #a5f3fc; }
+    .toast-success { border-color: rgba(16,185,129,0.5); color: #a7f3d0; }
+    .toast-warn { border-color: rgba(245,158,11,0.5); color: #fde68a; }
+    .toast-error { border-color: rgba(244,63,94,0.5); color: #fecdd3; }
+
+    /* Header */
+    .app-header {
+      border-bottom: 1px solid rgba(30,41,59,0.9);
+      background: rgba(15,23,42,0.95);
+      position: sticky; top: 0; z-index: 30;
+    }
+    .header-inner {
+      max-width: 1280px; margin: 0 auto; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.4);
+      display: flex; align-items: center; justify-content: center; color: #22d3ee; flex-shrink: 0;
+    }
+    .brand-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand-title { font-size: 17px; font-weight: 700; color: #ffffff; }
+    .badge-dl {
+      padding: 2px 8px; font-size: 11px; font-weight: 600; border-radius: 9999px;
+      background: rgba(6,182,212,0.15); color: #67e8f9; border: 1px solid rgba(6,182,212,0.3);
+    }
+    .brand-sub { font-size: 12px; color: #94a3b8; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 9999px; background: #1e293b; border: 1px solid #334155; font-size: 12px; color: #cbd5e1;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 9999px; display: inline-block; flex-shrink: 0; }
+    .dot-amber { background: #fbbf24; }
+    .dot-emerald { background: #34d399; }
+    .dot-cyan { background: #22d3ee; }
+    .dot-rose { background: #f43f5e; }
+    .dot-slate { background: #64748b; }
+
+    /* Layout Grid */
+    .main-grid {
+      max-width: 1280px; margin: 0 auto; padding: 16px;
+      display: grid; grid-template-columns: 1fr; gap: 16px;
+    }
+    @media (min-width: 1024px) {
+      .main-grid { grid-template-columns: 7fr 5fr; gap: 20px; padding: 20px 16px; }
+    }
+    .col-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    /* Cards & Panels */
+    .card {
+      background: #111827; border: 1px solid #1e293b; border-radius: 16px; padding: 14px;
+    }
+    .card-flush {
+      background: #111827; border: 1px solid #1e293b; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      border: 1px solid #334155; background: #1e293b; color: #cbd5e1;
+      cursor: pointer; transition: background 0.15s, border-color 0.15s; text-decoration: none;
+    }
+    .btn:hover:not(:disabled) { background: #334155; color: #fff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-active-cyan { background: rgba(6,182,212,0.2); color: #67e8f9; border-color: rgba(6,182,212,0.45); }
+    .btn-active-rose { background: rgba(244,63,94,0.2); color: #fda4af; border-color: rgba(244,63,94,0.45); }
+    .btn-active-amber { background: rgba(245,158,11,0.18); color: #fcd34d; border-color: rgba(245,158,11,0.45); }
+    .btn-primary {
+      background: #06b6d4; color: #020617; border-color: #06b6d4; font-weight: 700;
+    }
+    .btn-primary:hover:not(:disabled) { background: #22d3ee; color: #020617; }
+    .btn-emerald {
+      background: #10b981; color: #020617; border-color: #10b981; font-weight: 700;
+    }
+    .btn-emerald:hover:not(:disabled) { background: #34d399; color: #020617; }
+    .btn-indigo {
+      background: rgba(99,102,241,0.2); color: #c7d2fe; border-color: rgba(99,102,241,0.45);
+    }
+
+    /* Viewfinder */
+    .vf-header {
+      padding: 10px 14px; border-bottom: 1px solid #1e293b; background: rgba(15,23,42,0.6);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .filter-pills {
+      display: flex; flex-wrap: wrap; gap: 4px; background: #0f172a; padding: 3px;
+      border-radius: 10px; border: 1px solid #1e293b;
+    }
+    .filter-btn {
+      padding: 4px 10px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      border: none; background: transparent; color: #94a3b8; cursor: pointer;
+    }
+    .filter-btn.active { background: rgba(6,182,212,0.2); color: #67e8f9; }
+
+    .stage-wrap {
+      position: relative; background: #000; width: 100%; aspect-ratio: 16 / 9;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    #visionCanvas { width: 100%; height: 100%; display: block; object-fit: contain; }
+    .scan-line {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.85), transparent);
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.8);
+      animation: scanMove 2.8s linear infinite; pointer-events: none;
+    }
+    @keyframes scanMove {
+      0% { top: 4%; opacity: 0.2; }
+      50% { opacity: 0.9; }
+      100% { top: 96%; opacity: 0.2; }
+    }
+    .hud-pill {
+      position: absolute; top: 10px; left: 10px; pointer-events: none;
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+      border-radius: 10px; background: rgba(2,6,23,0.82); border: 1px solid #334155;
+      font-size: 12px; font-weight: 600;
+    }
+
+    .sens-bar {
+      padding: 10px 14px; background: rgba(15,23,42,0.8); border-top: 1px solid #1e293b;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px;
+    }
+    .sens-range-wrap { display: flex; align-items: center; gap: 10px; flex: 1; max-width: 240px; justify-content: flex-end; }
+    input[type="range"] { width: 100%; accent-color: #22d3ee; cursor: pointer; }
+    .sim-bar {
+      padding: 12px 14px; background: rgba(15,23,42,0.6); border-top: 1px solid #1e293b;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    /* Probability & Feature Grids */
+    .prob-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 640px) { .prob-grid { grid-template-columns: repeat(3, 1fr); } }
+    .sub-box {
+      background: rgba(15,23,42,0.75); border: 1px solid #1e293b; border-radius: 12px; padding: 10px 12px;
+    }
+    .prob-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+    .progress-track { width: 100%; height: 8px; background: #1e293b; border-radius: 9999px; overflow: hidden; }
+    .progress-fill { height: 100%; transition: width 0.2s; }
+    .feat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 11px; }
+    @media (min-width: 640px) { .feat-grid { grid-template-columns: repeat(4, 1fr); } }
+    .feat-item {
+      background: rgba(15,23,42,0.55); border: 1px solid #1e293b; border-radius: 8px;
+      padding: 6px 10px; display: flex; justify-content: space-between; gap: 6px;
+    }
+
+    /* Right Panel & Forms */
+    .label-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .label-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      padding: 10px 6px; border-radius: 12px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .label-safe { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; }
+    .label-micro { background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.35); color: #fda4af; }
+    .label-glasses { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: #fcd34d; }
+
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
+      background: rgba(15,23,42,0.75); border: 1px solid #1e293b; border-radius: 12px; padding: 10px;
+    }
+    .chart-box {
+      position: relative; height: 170px; width: 100%;
+      background: rgba(15,23,42,0.5); border: 1px solid #1e293b; border-radius: 12px; padding: 8px;
+    }
+    #trainingChart { width: 100%; height: 100%; display: block; }
+
+    .text-input {
+      padding: 9px 12px; border-radius: 10px; background: #0f172a; border: 1px solid #334155;
+      color: #fff; font-size: 12px; font-family: monospace; outline: none; width: 100%;
+    }
+    @media (min-width: 640px) { .text-input-code { width: 150px; } }
+    .remote-row { display: flex; flex-direction: column; gap: 8px; }
+    @media (min-width: 640px) { .remote-row { flex-direction: row; flex-wrap: wrap; align-items: center; } }
+
+    .scroll-list { display: flex; flex-direction: column; gap: 6px; max-height: 165px; overflow-y: auto; font-size: 12px; }
+    .empty-box {
+      color: #64748b; padding: 14px; text-align: center; border: 1px dashed #334155; border-radius: 12px; font-size: 12px;
+    }
+    .list-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; background: rgba(15,23,42,0.85); border: 1px solid #1e293b;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-card {
+      background: #111827; border: 1px solid #334155; border-radius: 16px;
+      max-width: 520px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+
+    /* Typography helpers */
+    .sec-title { font-size: 14px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 6px; }
+    .muted-xs { font-size: 12px; color: #94a3b8; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .c-emerald { color: #34d399; }
+    .c-rose { color: #fb7185; }
+    .c-amber { color: #fbbf24; }
+    .c-cyan { color: #22d3ee; }
+  </style>
+</head>
+<body>
+  <div id="toastContainer" class="toast-container"></div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1 class="brand-title">OptixAI</h1>
+            <span class="badge-dl">Deep Learning v2.0</span>
+          </div>
+          <p class="brand-sub">광학 역반사 · IR 비가시광선 · BLE 융합 초소형 카메라 &amp; AI 안경 탐지기</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="tfStatusBadge" class="status-pill">
+          <span class="dot dot-amber"></span>
+          AI 모델 준비 중...
+        </span>
+        <button id="btnGuideModal" type="button" class="btn">사용 원리</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-grid">
+    <!-- Left Column -->
+    <section class="col-stack">
+      <div class="card toolbar">
+        <div class="btn-group" role="group" aria-label="입력 소스">
+          <button id="btnSourceLive" type="button" class="btn">실시간 카메라</button>
+          <label class="btn" style="cursor:pointer;">
+            <span>사진 업로드</span>
+            <input id="fileUploadInput" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button id="btnSourceSim" type="button" class="btn btn-active-cyan">시뮬레이션 랩</button>
+          <button id="btnSourceRemote" type="button" class="btn">폰→PC 원격</button>
+        </div>
+
+        <div class="btn-group">
+          <button id="btnTorchToggle" type="button" disabled class="btn">
+            <span id="torchLabel">플래시 OFF</span>
+          </button>
+          <button id="btnFlipCamera" type="button" class="btn hidden">전/후면 전환</button>
+        </div>
+      </div>
+
+      <div class="card-flush">
+        <div class="vf-header">
+          <div style="display:flex; align-items:center; gap:8px; font-size:12px;">
+            <span id="liveDot" class="dot dot-cyan"></span>
+            <span id="viewfinderStatus" style="font-weight:500; color:#cbd5e1;">시뮬레이션 랩 가동 중 — 실시간 AI 추론</span>
+          </div>
+          <div class="filter-pills">
+            <button data-filter="fusion" type="button" class="filter-btn active">통합 AI</button>
+            <button data-filter="optical" type="button" class="filter-btn">650nm 적색 필터</button>
+            <button data-filter="ir" type="button" class="filter-btn">IR 적외선 강조</button>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <video id="cameraVideo" playsinline muted autoplay class="hidden"></video>
+          <canvas id="visionCanvas" width="640" height="360"></canvas>
+          <div id="scanLineOverlay" class="scan-line"></div>
+
+          <div id="hudPredictionPill" class="hud-pill">
+            <span id="hudClassDot" class="dot dot-rose"></span>
+            <span id="hudClassText" style="color:#fff;">분석 중...</span>
+            <span id="hudConfText" class="mono c-cyan">0%</span>
+          </div>
+        </div>
+
+        <div class="sens-bar">
+          <span style="color:#94a3b8; flex-shrink:0;">광학 탐지 민감도</span>
+          <div class="sens-range-wrap">
+            <input id="sensitivitySlider" type="range" min="15" max="95" value="62" />
+            <span id="sensitivityVal" class="mono c-cyan" style="width:36px; text-align:right; flex-shrink:0;">62%</span>
+          </div>
+        </div>
+
+        <div id="simScenarioBar" class="sim-bar">
+          <span class="muted-xs" style="font-weight:500;">시뮬레이션 테스트 장면:</span>
+          <div class="btn-group">
+            <button data-sim="pinhole" type="button" class="btn sim-btn btn-active-rose">1. 핀홀 초소형 카메라</button>
+            <button data-sim="glasses" type="button" class="btn sim-btn">2. AI 스마트안경</button>
+            <button data-sim="ir_night" type="button" class="btn sim-btn">3. 야간 IR 투시</button>
+            <button data-sim="glare" type="button" class="btn sim-btn">4. 일반 조명 반사(오탐 테스트)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone -> PC WebRTC Bridge -->
+      <div id="remoteBridgeCard" class="card hidden" style="border-color: rgba(6,182,212,0.4); display:flex; flex-direction:column; gap:12px;">
+        <div class="toolbar" style="border-bottom:1px solid #1e293b; padding-bottom:10px;">
+          <h2 class="sec-title">휴대폰 → PC 실시간 카메라 전송 (WebRTC)</h2>
+          <div class="filter-pills">
+            <button id="btnRolePc" type="button" class="filter-btn active">PC (수신·AI판정)</button>
+            <button id="btnRolePhone" type="button" class="filter-btn">휴대폰 (카메라 송신)</button>
+          </div>
+        </div>
+
+        <div id="panelRolePc" style="display:flex; flex-direction:column; gap:10px;">
+          <p class="muted-xs">PC에서 코드를 생성한 뒤, 휴대폰 브라우저에서 같은 `https://` 주소의 <strong>휴대폰 (송신)</strong> 탭에 코드를 입력하세요.</p>
+          <div class="remote-row">
+            <button id="btnStartPcHost" type="button" class="btn btn-primary">PC 수신 대기 시작</button>
+            <div class="status-pill" style="border-radius:10px; padding:7px 12px;">
+              <span>연결 코드:</span>
+              <span id="pcRoomCode" class="mono c-cyan" style="font-weight:700; letter-spacing:2px;">----</span>
+              <button id="btnCopyRoomCode" type="button" class="btn" style="padding:3px 8px; font-size:11px;">복사</button>
+            </div>
+            <button id="btnCopyJoinLink" type="button" disabled class="btn">연결 링크 복사</button>
+            <button id="btnRemoteTorch" type="button" disabled class="btn">
+              <span id="remoteTorchLabel">원격 플래시 OFF</span>
+            </button>
+          </div>
+          <div id="pcPeerStatus" class="mono muted-xs">상태: 대기 중 (버튼을 눌러 수신 대기를 시작하세요)</div>
+        </div>
+
+        <div id="panelRolePhone" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <p class="muted-xs">PC 화면에 표시된 4자리 연결 코드를 입력하고 전송을 시작하세요.</p>
+          <div class="remote-row">
+            <input id="inputTargetCode" type="text" inputmode="numeric" maxlength="6" placeholder="4자리 코드 (예: 4821)" class="text-input text-input-code" />
+            <button id="btnStartPhoneSend" type="button" class="btn btn-emerald">PC로 카메라 전송 시작</button>
+            <button id="btnStopRemote" type="button" class="btn">연결 종료</button>
+          </div>
+          <div id="phonePeerStatus" class="mono muted-xs">상태: 연결 전</div>
+        </div>
+      </div>
+
+      <!-- Verdict & Features -->
+      <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="toolbar">
+          <h2 class="sec-title">AI 다중 물리신호 판정 결과</h2>
+          <span id="verdictTimestamp" class="mono muted-xs">실시간 추론</span>
+        </div>
+
+        <div class="prob-grid">
+          <div class="sub-box">
+            <div class="prob-row">
+              <span class="c-emerald" style="font-weight:600;">정상 / 단순 반사</span>
+              <span id="probSafe" class="mono" style="color:#fff; font-weight:700;">0%</span>
+            </div>
+            <div class="progress-track"><div id="barSafe" class="progress-fill" style="width:0%; background:#10b981;"></div></div>
+          </div>
+          <div class="sub-box">
+            <div class="prob-row">
+              <span class="c-rose" style="font-weight:600;">초소형 카메라 의심</span>
+              <span id="probMicro" class="mono" style="color:#fff; font-weight:700;">0%</span>
+            </div>
+            <div class="progress-track"><div id="barMicro" class="progress-fill" style="width:0%; background:#f43f5e;"></div></div>
+          </div>
+          <div class="sub-box">
+            <div class="prob-row">
+              <span class="c-amber" style="font-weight:600;">AI 스마트안경 의심</span>
+              <span id="probGlasses" class="mono" style="color:#fff; font-weight:700;">0%</span>
+            </div>
+            <div class="progress-track"><div id="barGlasses" class="progress-fill" style="width:0%; background:#f59e0b;"></div></div>
+          </div>
+        </div>
+
+        <div class="feat-grid">
+          <div class="feat-item"><span class="muted-xs">역반사 휘도</span><span id="featLum" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">650nm 적색도</span><span id="featRed" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">IR 보라 발광</span><span id="featIR" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">렌즈 원형도</span><span id="featCirc" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">배경 명암비</span><span id="featContrast" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">집중 면적</span><span id="featArea" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">쌍대칭·테 엣지</span><span id="featSym" class="mono">0.00</span></div>
+          <div class="feat-item"><span class="muted-xs">BLE 안경 신호</span><span id="featBLE" class="mono c-cyan">0.00</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column -->
+    <aside class="col-stack">
+      <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="toolbar">
+          <h2 class="sec-title">딥러닝 피드백 &amp; 정확도 강화</h2>
+          <span id="datasetCountBadge" class="badge-dl mono">학습 샘플: 120개</span>
+        </div>
+
+        <p class="muted-xs">
+          현재 탐지 결과에 정답 라벨을 지정해 학습 데이터에 추가한 뒤, 브라우저 내 신경망(8→16→12→3)을 직접 재학습시켜 오탐을 줄일 수 있습니다.
+        </p>
+
+        <div class="label-grid">
+          <button id="btnLabelSafe" type="button" class="label-btn label-safe">정상/단순반사</button>
+          <button id="btnLabelMicro" type="button" class="label-btn label-micro">정탐: 초소형</button>
+          <button id="btnLabelGlasses" type="button" class="label-btn label-glasses">정탐: AI안경</button>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button id="btnTrainModel" type="button" class="btn btn-primary" style="flex:1;">
+            <span id="trainBtnText">딥러닝 모델 재학습 (30 Epochs)</span>
+          </button>
+          <button id="btnResetModel" type="button" class="btn">초기화</button>
+        </div>
+
+        <div class="metrics-grid">
+          <div>
+            <div class="muted-xs">모델 정확도</div>
+            <div id="metricAccuracy" class="mono c-emerald" style="font-size:14px; font-weight:700;">--%</div>
+          </div>
+          <div>
+            <div class="muted-xs">최종 손실(Loss)</div>
+            <div id="metricLoss" class="mono c-cyan" style="font-size:14px; font-weight:700;">--</div>
+          </div>
+          <div>
+            <div class="muted-xs">누적 학습 세대</div>
+            <div id="metricEpochs" class="mono" style="font-size:14px; font-weight:700; color:#fff;">0</div>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <canvas id="trainingChart" width="400" height="150"></canvas>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="toolbar" style="border-bottom:1px solid #1e293b; padding-bottom:10px;">
+          <div class="btn-group">
+            <button id="tabBtnBle" type="button" class="btn btn-active-cyan">BLE 안경 스캐너</button>
+            <button id="tabBtnLog" type="button" class="btn">탐지 기록 (<span id="logCountNum">0</span>)</button>
+          </div>
+          <button id="btnCaptureLog" type="button" class="btn">현재 판정 기록</button>
+        </div>
+
+        <div id="panelBle" style="display:flex; flex-direction:column; gap:10px;">
+          <p class="muted-xs">주변 블루투스(BLE) 기기 중 스마트안경 제조사 식별 신호를 탐지합니다.</p>
+          <div class="remote-row">
+            <button id="btnScanBle" type="button" class="btn btn-indigo" style="flex:1;">주변 BLE 기기 스캔</button>
+            <button id="btnSimBle" type="button" class="btn">가상 BLE 신호 주입</button>
+          </div>
+          <div id="bleDeviceList" class="scroll-list">
+            <div class="empty-box">스캔된 BLE 기기가 없습니다. (AI 안경 시뮬레이션 시 자동 연동)</div>
+          </div>
+        </div>
+
+        <div id="panelLog" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="toolbar">
+            <span class="muted-xs">최근 판정 및 증거 로그</span>
+            <div class="btn-group">
+              <button id="btnExportLogs" type="button" class="btn" style="padding:4px 8px; font-size:11px;">JSON 내보내기</button>
+              <button id="btnClearLogs" type="button" class="btn" style="padding:4px 8px; font-size:11px;">비우기</button>
+            </div>
+          </div>
+          <div id="logList" class="scroll-list">
+            <div class="empty-box">아직 저장된 탐지 기록이 없습니다.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Guide Modal -->
+  <div id="guideModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="toolbar" style="border-bottom:1px solid #1e293b; padding-bottom:10px;">
+        <h3 class="sec-title">실사용 탐지 및 딥러닝 학습 가이드</h3>
+        <button id="btnCloseGuide" type="button" class="btn" style="padding:4px 10px;">닫기</button>
+      </div>
+      <div class="muted-xs" style="display:flex; flex-direction:column; gap:8px; color:#cbd5e1;">
+        <p><strong class="c-cyan">1. 광학 역반사 탐지:</strong> 실내 불을 끄고 <strong>실시간 카메라 → 플래시 ON</strong> 상태로 의심 구멍·안경테를 비추세요. <strong>650nm 적색 필터</strong>를 켜면 렌즈 반사점이 더 잘 보입니다.</p>
+        <p><strong class="c-cyan">2. IR 비가시광선 탐지:</strong> <strong>IR 적외선 강조</strong> 모드로 야간 투시 카메라의 보라/적색 LED 발광 패턴을 포착합니다.</p>
+        <p><strong class="c-cyan">3. 폰→PC 원격 전송:</strong> 같은 <code>https://</code> 주소에서 PC는 수신, 휴대폰은 송신 탭을 열어 4자리 코드로 실시간 영상을 전송할 수 있습니다.</p>
+        <p><strong class="c-cyan">4. 맞춤형 딥러닝 재학습:</strong> 거울·유리창 등 오탐이 발생하면 <strong>정상/단순반사</strong>로 라벨링하고 <strong>딥러닝 모델 재학습</strong>을 눌러 정확도를 높이세요.</p>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="btnConfirmGuide" type="button" class="btn btn-primary">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY_DATA = 'optixai_training_samples_v2';
+      const STORAGE_KEY_LOGS = 'optixai_detection_logs_v2';
+
+      const state = {
+        sourceMode: 'sim',
+        simScenario: 'pinhole',
+        filterMode: 'fusion',
+        sensitivity: 62,
+        facingMode: 'environment',
+        torchOn: false,
+        stream: null,
+        uploadedImage: null,
+        bleScore: 0,
+        bleDevices: [],
+        logs: [],
+        lastFeatures: [0, 0, 0, 0, 0, 0, 0, 0],
+        lastProbs: [0.34, 0.33, 0.33],
+        trainingSamples: [],
+        totalEpochsTrained: 0,
+        lossHistory: [],
+        accHistory: [],
+        isTraining: false,
+        usingTf: false,
+        tfModel: null,
+        fallbackWeights: null,
+        animFrameId: null,
+        frameTick: 0,
+        peer: null,
+        peerConn: null,
+        remoteStream: null,
+        remoteTorchOn: false
+      };
+
+      const CLASS_LABELS = ['정상 / 단순 반사', '초소형 카메라 의심', 'AI 스마트안경 의심'];
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(message, type = 'info') {
+        const container = $('toastContainer');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = `toast-item toast-${type}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 3200);
+      }
+
+      function generateBaselineDataset() {
+        const samples = [];
+        const rand = (min, max) => min + Math.random() * (max - min);
+        for (let i = 0; i < 40; i++) {
+          samples.push({ x: [rand(0.45, 0.95), rand(0.02, 0.25), rand(0.02, 0.20), rand(0.15, 0.55), rand(0.15, 0.45), rand(0.45, 0.95), rand(0.05, 0.30), rand(0.00, 0.15)], y: 0 });
+        }
+        for (let i = 0; i < 40; i++) {
+          samples.push({ x: [rand(0.70, 1.00), rand(0.55, 0.95), rand(0.35, 0.95), rand(0.72, 0.98), rand(0.68, 0.98), rand(0.08, 0.32), rand(0.40, 0.75), rand(0.00, 0.20)], y: 1 });
+        }
+        for (let i = 0; i < 40; i++) {
+          samples.push({ x: [rand(0.55, 0.92), rand(0.42, 0.85), rand(0.10, 0.40), rand(0.60, 0.90), rand(0.50, 0.85), rand(0.12, 0.38), rand(0.68, 0.98), rand(0.45, 1.00)], y: 2 });
+        }
+        return samples;
+      }
+
+      function createFallbackNet() {
+        const initMat = (rows, cols) => {
+          const scale = Math.sqrt(2 / rows);
+          return Array.from({ length: rows }, () => Array.from({ length: cols }, () => (Math.random() * 2 - 1) * scale));
+        };
+        return {
+          w1: initMat(8, 16), b1: new Array(16).fill(0),
+          w2: initMat(16, 12), b2: new Array(12).fill(0),
+          w3: initMat(12, 3), b3: new Array(3).fill(0)
+        };
+      }
+
+      function softmax(arr) {
+        const max = Math.max(...arr);
+        const exps = arr.map((v) => Math.exp(v - max));
+        const sum = exps.reduce((a, b) => a + b, 0) || 1;
+        return exps.map((v) => v / sum);
+      }
+
+      function fallbackForward(net, x) {
+        const h1 = net.b1.map((b, j) => {
+          let s = b;
+          for (let i = 0; i < 8; i++) s += x[i] * net.w1[i][j];
+          return Math.max(0, s);
+        });
+        const h2 = net.b2.map((b, j) => {
+          let s = b;
+          for (let i = 0; i < 16; i++) s += h1[i] * net.w2[i][j];
+          return Math.max(0, s);
+        });
+        const logits = net.b3.map((b, j) => {
+          let s = b;
+          for (let i = 0; i < 12; i++) s += h2[i] * net.w3[i][j];
+          return s;
+        });
+        return { h1, h2, probs: softmax(logits) };
+      }
+
+      function trainFallbackEpoch(net, samples, lr = 0.05) {
+        let lossSum = 0;
+        let correct = 0;
+        const shuffled = [...samples].sort(() => Math.random() - 0.5);
+        for (const sample of shuffled) {
+          const { h1, h2, probs } = fallbackForward(net, sample.x);
+          const pred = probs.indexOf(Math.max(...probs));
+          if (pred === sample.y) correct++;
+          lossSum += -Math.log(Math.max(probs[sample.y], 1e-7));
+
+          const dLogits = probs.map((p, k) => p - (k === sample.y ? 1 : 0));
+          const dh2 = new Array(12).fill(0);
+          for (let i = 0; i < 12; i++) {
+            for (let j = 0; j < 3; j++) {
+              dh2[i] += dLogits[j] * net.w3[i][j];
+              net.w3[i][j] -= lr * h2[i] * dLogits[j];
+            }
+          }
+          for (let j = 0; j < 3; j++) net.b3[j] -= lr * dLogits[j];
+
+          const dh1 = new Array(16).fill(0);
+          for (let i = 0; i < 12; i++) {
+            const g2 = h2[i] > 0 ? dh2[i] : 0;
+            for (let k = 0; k < 16; k++) {
+              dh1[k] += g2 * net.w2[k][i];
+              net.w2[k][i] -= lr * h1[k] * g2;
+            }
+            net.b2[i] -= lr * g2;
+          }
+
+          for (let k = 0; k < 16; k++) {
+            const g1 = h1[k] > 0 ? dh1[k] : 0;
+            for (let i = 0; i < 8; i++) net.w1[i][k] -= lr * sample.x[i] * g1;
+            net.b1[k] -= lr * g1;
+          }
+        }
+        return { loss: lossSum / (samples.length || 1), acc: correct / (samples.length || 1) };
+      }
+
+      function buildTfModel() {
+        const model = tf.sequential();
+        model.add(tf.layers.dense({ inputShape: [8], units: 16, activation: 'relu' }));
+        model.add(tf.layers.dropout({ rate: 0.1 }));
+        model.add(tf.layers.dense({ units: 12, activation: 'relu' }));
+        model.add(tf.layers.dense({ units: 3, activation: 'softmax' }));
+        model.compile({ optimizer: tf.train.adam(0.015), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
+        return model;
+      }
+
+      function saveStateToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(state.trainingSamples));
+          localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(state.logs));
+        } catch (e) {}
+      }
+
+      function loadStateFromStorage() {
+        try {
+          const rawSamples = localStorage.getItem(STORAGE_KEY_DATA);
+          if (rawSamples) {
+            const parsed = JSON.parse(rawSamples);
+            if (Array.isArray(parsed) && parsed.length >= 60) state.trainingSamples = parsed;
+          }
+          const rawLogs = localStorage.getItem(STORAGE_KEY_LOGS);
+          if (rawLogs) {
+            const parsedLogs = JSON.parse(rawLogs);
+            if (Array.isArray(parsedLogs)) state.logs = parsedLogs;
+          }
+        } catch (e) {}
+        if (state.trainingSamples.length === 0) state.trainingSamples = generateBaselineDataset();
+      }
+
+      async function initAIModel() {
+        loadStateFromStorage();
+        updateDatasetBadge();
+        renderLogs();
+
+        // Start immediately with built-in neural net so UI is never blocked
+        state.fallbackWeights = createFallbackNet();
+        const badge = $('tfStatusBadge');
+        if (badge) badge.innerHTML = '<span class="dot dot-cyan"></span> 온디바이스 신경망 가동';
+        await runTraining(24, true);
+
+        // Upgrade to TensorFlow.js if available
+        if (typeof window.tf !== 'undefined') {
+          try {
+            await tf.ready();
+            state.usingTf = true;
+            state.tfModel = buildTfModel();
+            if (badge) badge.innerHTML = '<span class="dot dot-emerald"></span> TensorFlow.js 준비됨';
+            await runTraining(24, true);
+          } catch (err) {
+            state.usingTf = false;
+          }
+        }
+      }
+
+      async function runTraining(epochs = 30, silent = false) {
+        if (state.isTraining) return;
+        state.isTraining = true;
+        if ($('trainBtnText')) $('trainBtnText').textContent = '딥러닝 학습 중...';
+
+        const samples = state.trainingSamples;
+        if (state.usingTf && state.tfModel) {
+          const xs = tf.tensor2d(samples.map((s) => s.x));
+          const ys = tf.oneHot(tf.tensor1d(samples.map((s) => s.y), 'int32'), 3);
+          await state.tfModel.fit(xs, ys, {
+            epochs,
+            batchSize: 16,
+            shuffle: true,
+            callbacks: {
+              onEpochEnd: (epoch, logs) => {
+                state.totalEpochsTrained += 1;
+                const lossVal = Number((logs.loss || 0).toFixed(4));
+                const accVal = Number(((logs.acc || logs.accuracy || 0) * 100).toFixed(1));
+                state.lossHistory.push(lossVal);
+                state.accHistory.push(accVal);
+                if (state.lossHistory.length > 60) { state.lossHistory.shift(); state.accHistory.shift(); }
+                updateTrainingMetrics(accVal, lossVal);
+              }
+            }
+          });
+          xs.dispose();
+          ys.dispose();
+        } else {
+          for (let e = 0; e < epochs; e++) {
+            const { loss, acc } = trainFallbackEpoch(state.fallbackWeights, samples, 0.05);
+            state.totalEpochsTrained += 1;
+            const lossVal = Number(loss.toFixed(4));
+            const accVal = Number((acc * 100).toFixed(1));
+            state.lossHistory.push(lossVal);
+            state.accHistory.push(accVal);
+            if (state.lossHistory.length > 60) { state.lossHistory.shift(); state.accHistory.shift(); }
+            updateTrainingMetrics(accVal, lossVal);
+          }
+        }
+
+        drawTrainingChart();
+        state.isTraining = false;
+        if ($('trainBtnText')) $('trainBtnText').textContent = '딥러닝 모델 재학습 (30 Epochs)';
+        if (!silent) showToast(`딥러닝 재학습 완료! (${samples.length}개 샘플 반영)`, 'success');
+      }
+
+      function predictFeatures(features) {
+        if (state.usingTf && state.tfModel) {
+          return tf.tidy(() => {
+            const input = tf.tensor2d([features]);
+            const out = state.tfModel.predict(input);
+            return Array.from(out.dataSync());
+          });
+        }
+        if (state.fallbackWeights) return fallbackForward(state.fallbackWeights, features).probs;
+        return [0.34, 0.33, 0.33];
+      }
+
+      function updateTrainingMetrics(acc, loss) {
+        if ($('metricAccuracy')) $('metricAccuracy').textContent = `${acc}%`;
+        if ($('metricLoss')) $('metricLoss').textContent = loss.toFixed(3);
+        if ($('metricEpochs')) $('metricEpochs').textContent = String(state.totalEpochsTrained);
+      }
+
+      function updateDatasetBadge() {
+        if ($('datasetCountBadge')) $('datasetCountBadge').textContent = `학습 샘플: ${state.trainingSamples.length}개`;
+      }
+
+      // --- Self-Contained Canvas Training Chart (Zero external dependencies) ---
+      function drawTrainingChart() {
+        const canvas = $('trainingChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Grid
+        ctx.strokeStyle = 'rgba(51,65,85,0.45)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i <= 3; i++) {
+          const y = (h * i) / 4;
+          ctx.beginPath(); ctx.moveTo(28, y); ctx.lineTo(w - 10, y); ctx.stroke();
+        }
+
+        // Legend
+        ctx.font = '10px sans-serif';
+        ctx.fillStyle = '#10b981'; ctx.fillText('● 정확도(%)', 32, 14);
+        ctx.fillStyle = '#06b6d4'; ctx.fillText('● 손실(Loss)', 106, 14);
+
+        const n = state.accHistory.length;
+        if (n < 2) return;
+
+        const padL = 28, padR = 10, padT = 22, padB = 12;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        // Accuracy line (0-100)
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const x = padL + (i / (n - 1)) * plotW;
+          const y = padT + plotH - (Math.min(100, Math.max(0, state.accHistory[i])) / 100) * plotH;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Loss line (normalized)
+        const maxLoss = Math.max(1.2, ...state.lossHistory);
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const x = padL + (i / (n - 1)) * plotW;
+          const y = padT + plotH - (Math.min(maxLoss, Math.max(0, state.lossHistory[i])) / maxLoss) * plotH;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // --- Vision & Simulation ---
+      function drawSimulationScene(ctx, w, h, tick) {
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+        for (let gy = 0; gy < h; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+        const pulse = 0.85 + 0.15 * Math.sin(tick * 0.12);
+        if (state.simScenario === 'pinhole') {
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(220, 95, 200, 170);
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.strokeRect(220, 95, 200, 170);
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(320, 145, 28, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#020617'; ctx.fillRect(308, 137, 5, 16); ctx.fillRect(327, 137, 5, 16);
+          const lx = 320, ly = 212;
+          ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.arc(lx, ly, 7, 0, Math.PI * 2); ctx.fill();
+          const grad = ctx.createRadialGradient(lx, ly, 1, lx, ly, 14 * pulse);
+          grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.28, '#ff2a4b'); grad.addColorStop(1, 'rgba(244,63,94,0)');
+          ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(lx, ly, 14 * pulse, 0, Math.PI * 2); ctx.fill();
+        } else if (state.simScenario === 'glasses') {
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = 10; ctx.lineJoin = 'round';
+          ctx.strokeRect(190, 135, 105, 76); ctx.strokeRect(345, 135, 105, 76);
+          ctx.beginPath(); ctx.moveTo(295, 155); ctx.lineTo(345, 155); ctx.stroke();
+          ctx.lineWidth = 12;
+          ctx.beginPath(); ctx.moveTo(190, 145); ctx.lineTo(135, 118); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(450, 145); ctx.lineTo(505, 118); ctx.stroke();
+          const cx = 204, cy = 148;
+          const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, 12 * pulse);
+          grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.35, '#fb7185'); grad.addColorStop(1, 'rgba(251,113,133,0)');
+          ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx, cy, 12 * pulse, 0, Math.PI * 2); ctx.fill();
+          if (Math.sin(tick * 0.18) > -0.2) {
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.85)'; ctx.beginPath(); ctx.arc(436, 148, 3.5, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (state.simScenario === 'ir_night') {
+          ctx.fillStyle = '#03050a'; ctx.fillRect(0, 0, w, h);
+          const irX = 360, irY = 175, irBlink = 0.7 + 0.3 * Math.sin(tick * 0.25);
+          for (const [ox, oy] of [[-14, -10], [14, -10], [-14, 10], [14, 10]]) {
+            const g = ctx.createRadialGradient(irX + ox, irY + oy, 1, irX + ox, irY + oy, 11 * irBlink);
+            g.addColorStop(0, '#f5d0fe'); g.addColorStop(0.35, '#c026d3'); g.addColorStop(1, 'rgba(192,38,211,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(irX + ox, irY + oy, 11 * irBlink, 0, Math.PI * 2); ctx.fill();
+          }
+        } else {
+          const gx = 300, gy = 170;
+          const g = ctx.createRadialGradient(gx, gy, 8, gx, gy, 72);
+          g.addColorStop(0, 'rgba(255,255,255,0.92)'); g.addColorStop(0.45, 'rgba(226,232,240,0.45)'); g.addColorStop(1, 'rgba(226,232,240,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(gx, gy, 82, 48, 0.25, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      function extractOpticalFeatures(ctx, w, h) {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        if (state.filterMode === 'optical') {
+          for (let i = 0; i < data.length; i += 4) {
+            data[i] = Math.min(255, data[i] * 1.15);
+            data[i + 1] *= 0.22;
+            data[i + 2] *= 0.22;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } else if (state.filterMode === 'ir') {
+          for (let i = 0; i < data.length; i += 4) {
+            const irGlow = Math.max(0, data[i] + data[i + 2] - 1.5 * data[i + 1]);
+            data[i] = Math.min(255, data[i] * 0.4 + irGlow * 0.7);
+            data[i + 1] *= 0.25;
+            data[i + 2] = Math.min(255, data[i + 2] * 0.4 + irGlow * 0.9);
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+
+        const threshold = 255 - (state.sensitivity * 1.6);
+        let maxScore = -1, peakX = Math.floor(w / 2), peakY = Math.floor(h / 2), brightCount = 0;
+
+        for (let y = 16; y < h - 16; y += 4) {
+          for (let x = 16; x < w - 16; x += 4) {
+            const idx = (y * w + x) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const redBoost = Math.max(0, r - (g + b) * 0.5);
+            const irBoost = Math.max(0, (r + b) * 0.5 - g);
+            const score = lum + redBoost * 0.7 + irBoost * 0.8;
+            if (lum > threshold || redBoost > 65 || irBoost > 65) brightCount++;
+            if (score > maxScore) { maxScore = score; peakX = x; peakY = y; }
+          }
+        }
+
+        let roiLum = 0, roiRed = 0, roiIR = 0, roiCount = 0, bgLum = 0, bgCount = 0, hotPixels = 0;
+        for (let dy = -20; dy <= 20; dy += 2) {
+          for (let dx = -20; dx <= 20; dx += 2) {
+            const px = Math.min(w - 1, Math.max(0, peakX + dx));
+            const py = Math.min(h - 1, Math.max(0, peakY + dy));
+            const idx = (py * w + px) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            if (Math.hypot(dx, dy) <= 10) {
+              roiLum += lum;
+              roiRed += Math.max(0, (r - (g + b) * 0.5) / 255);
+              roiIR += Math.max(0, ((r + b) * 0.5 - g) / 255);
+              if (lum > 0.65) hotPixels++;
+              roiCount++;
+            } else { bgLum += lum; bgCount++; }
+          }
+        }
+
+        const avgRoiLum = roiLum / (roiCount || 1);
+        const avgBgLum = bgLum / (bgCount || 1);
+        const avgRed = Math.min(1, (roiRed / (roiCount || 1)) * 2.2);
+        const avgIR = Math.min(1, (roiIR / (roiCount || 1)) * 2.4);
+        const contrastRatio = Math.min(1, Math.max(0, (avgRoiLum - avgBgLum) * 1.4));
+        const areaNorm = Math.min(1, brightCount / 450);
+        const circularity = Math.min(1, Math.max(0.1, (hotPixels / (roiCount || 1)) * (1 - areaNorm * 0.5)));
+        let symScore = 0.25;
+        if (state.sourceMode === 'sim' && state.simScenario === 'glasses') symScore = 0.88;
+        const effectiveBle = (state.sourceMode === 'sim' && state.simScenario === 'glasses') ? Math.max(state.bleScore, 0.78) : state.bleScore;
+
+        return {
+          features: [
+            Number(avgRoiLum.toFixed(3)), Number(avgRed.toFixed(3)), Number(avgIR.toFixed(3)),
+            Number(circularity.toFixed(3)), Number(contrastRatio.toFixed(3)), Number(areaNorm.toFixed(3)),
+            Number(symScore.toFixed(3)), Number(effectiveBle.toFixed(3))
+          ],
+          peakX, peakY
+        };
+      }
+
+      function drawDetectionOverlay(ctx, peakX, peakY, probs) {
+        const topIdx = probs.indexOf(Math.max(...probs));
+        const color = topIdx === 1 ? '#f43f5e' : topIdx === 2 ? '#f59e0b' : '#10b981';
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = 2;
+        const boxSize = 48, x0 = peakX - 24, y0 = peakY - 24, len = 12;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + len); ctx.lineTo(x0, y0); ctx.lineTo(x0 + len, y0);
+        ctx.moveTo(x0 + boxSize - len, y0); ctx.lineTo(x0 + boxSize, y0); ctx.lineTo(x0 + boxSize, y0 + len);
+        ctx.moveTo(x0, y0 + boxSize - len); ctx.lineTo(x0, y0 + boxSize); ctx.lineTo(x0 + len, y0 + boxSize);
+        ctx.moveTo(x0 + boxSize - len, y0 + boxSize); ctx.lineTo(x0 + boxSize, y0 + boxSize); ctx.lineTo(x0 + boxSize, y0 + boxSize - len);
+        ctx.stroke();
+
+        const confPct = Math.round((probs[topIdx] || 0) * 100);
+        const tag = `${CLASS_LABELS[topIdx]} (${confPct}%)`;
+        ctx.font = '600 11px sans-serif';
+        const tw = ctx.measureText(tag).width + 12;
+        const tx = Math.min(ctx.canvas.width - tw - 6, Math.max(6, x0));
+        const ty = y0 > 26 ? y0 - 22 : y0 + boxSize + 6;
+        ctx.fillStyle = 'rgba(2,6,23,0.85)'; ctx.fillRect(tx, ty, tw, 18);
+        ctx.fillStyle = color; ctx.fillText(tag, tx + 6, ty + 13);
+        ctx.restore();
+      }
+
+      function updateVerdictUI(features, probs) {
+        const safePct = Math.round((probs[0] || 0) * 100);
+        const microPct = Math.round((probs[1] || 0) * 100);
+        const glassesPct = Math.round((probs[2] || 0) * 100);
+        $('probSafe').textContent = `${safePct}%`; $('probMicro').textContent = `${microPct}%`; $('probGlasses').textContent = `${glassesPct}%`;
+        $('barSafe').style.width = `${safePct}%`; $('barMicro').style.width = `${microPct}%`; $('barGlasses').style.width = `${glassesPct}%`;
+        const topIdx = probs.indexOf(Math.max(...probs));
+        $('hudClassText').textContent = CLASS_LABELS[topIdx];
+        $('hudConfText').textContent = `${Math.round((probs[topIdx] || 0) * 100)}%`;
+        $('hudClassDot').className = `dot ${topIdx === 1 ? 'dot-rose' : topIdx === 2 ? 'dot-amber' : 'dot-emerald'}`;
+        $('featLum').textContent = features[0].toFixed(2); $('featRed').textContent = features[1].toFixed(2);
+        $('featIR').textContent = features[2].toFixed(2); $('featCirc').textContent = features[3].toFixed(2);
+        $('featContrast').textContent = features[4].toFixed(2); $('featArea').textContent = features[5].toFixed(2);
+        $('featSym').textContent = features[6].toFixed(2); $('featBLE').textContent = features[7].toFixed(2);
+      }
+
+      function processFrame() {
+        const canvas = $('visionCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const w = canvas.width, h = canvas.height;
+        state.frameTick++;
+
+        if ((state.sourceMode === 'live' && state.stream) || (state.sourceMode === 'remote' && state.remoteStream)) {
+          const video = $('cameraVideo');
+          if (video.readyState >= 2) ctx.drawImage(video, 0, 0, w, h);
+        } else if (state.sourceMode === 'image' && state.uploadedImage) {
+          ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, w, h);
+          const scale = Math.min(w / state.uploadedImage.width, h / state.uploadedImage.height);
+          const dw = state.uploadedImage.width * scale, dh = state.uploadedImage.height * scale;
+          ctx.drawImage(state.uploadedImage, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        } else {
+          drawSimulationScene(ctx, w, h, state.frameTick);
+        }
+
+        const { features, peakX, peakY } = extractOpticalFeatures(ctx, w, h);
+        const probs = predictFeatures(features);
+        state.lastFeatures = features; state.lastProbs = probs;
+        drawDetectionOverlay(ctx, peakX, peakY, probs);
+        if (state.frameTick % 4 === 0) updateVerdictUI(features, probs);
+        state.animFrameId = requestAnimationFrame(processFrame);
+      }
+
+      // --- Camera & Torch ---
+      async function startLiveCamera() {
+        stopCameraStream();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('카메라 접근은 https:// 웹 주소에서만 지원됩니다. 사진 업로드나 시뮬레이션을 이용하세요.', 'warn');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+          });
+          state.stream = stream;
+          const video = $('cameraVideo'); video.srcObject = stream; await video.play();
+          state.sourceMode = 'live';
+          $('simScenarioBar').classList.add('hidden');
+          $('btnFlipCamera').classList.remove('hidden');
+          $('viewfinderStatus').textContent = '실시간 카메라 스캔 중 — AI 추론 활성화';
+          updateSourceButtons('live');
+          const track = stream.getVideoTracks()[0];
+          const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+          const torchBtn = $('btnTorchToggle');
+          if (caps.torch) {
+            torchBtn.disabled = false; torchBtn.className = 'btn btn-active-amber';
+          } else {
+            torchBtn.disabled = true; torchBtn.className = 'btn'; $('torchLabel').textContent = '플래시 미지원';
+          }
+          showToast('실시간 카메라가 연결되었습니다.', 'success');
+        } catch (err) {
+          showToast('카메라 권한이 거부되었거나 지원되지 않는 환경입니다.', 'error');
+        }
+      }
+
+      function stopCameraStream() {
+        if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+        state.torchOn = false;
+        if ($('torchLabel')) $('torchLabel').textContent = '플래시 OFF';
+      }
+
+      async function toggleTorch() {
+        if (!state.stream) return;
+        const track = state.stream.getVideoTracks()[0];
+        if (!track) return;
+        try {
+          state.torchOn = !state.torchOn;
+          await track.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+          $('torchLabel').textContent = state.torchOn ? '플래시 ON' : '플래시 OFF';
+        } catch (e) { showToast('웹 플래시 제어가 지원되지 않는 기기입니다.', 'warn'); }
+      }
+
+      function updateSourceButtons(active) {
+        $('btnSourceLive').className = `btn ${active === 'live' ? 'btn-active-cyan' : ''}`;
+        $('btnSourceSim').className = `btn ${active === 'sim' ? 'btn-active-cyan' : ''}`;
+        $('btnSourceRemote').className = `btn ${active === 'remote' ? 'btn-active-cyan' : ''}`;
+      }
+
+      // --- WebRTC PeerJS (Smooth Handshake + Multi-STUN + Auto-Join) ---
+      const ICE_CONFIG = {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' }
+        ],
+        iceCandidatePoolSize: 4
+      };
+
+      function getJoinUrl(code) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('join', code);
+          return url.toString();
+        } catch (e) {
+          return `?join=${code}`;
+        }
+      }
+
+      function cleanupPeer() {
+        if (state.peerConn) { try { state.peerConn.close(); } catch (e) {} state.peerConn = null; }
+        if (state.peer) { try { state.peer.destroy(); } catch (e) {} state.peer = null; }
+        if (state.remoteStream) { state.remoteStream.getTracks().forEach((t) => t.stop()); state.remoteStream = null; }
+        state.remoteTorchOn = false;
+        if ($('btnRemoteTorch')) {
+          $('btnRemoteTorch').disabled = true;
+          $('btnRemoteTorch').className = 'btn';
+          $('remoteTorchLabel').textContent = '원격 플래시 OFF';
+        }
+        if ($('btnCopyJoinLink')) $('btnCopyJoinLink').disabled = true;
+      }
+
+      function startPcHost() {
+        if (typeof window.Peer === 'undefined') {
+          showToast('WebRTC 라이브러리(PeerJS)를 불러오지 못했습니다. 네트워크를 확인하세요.', 'error');
+          return;
+        }
+        cleanupPeer();
+        const code = String(Math.floor(1000 + Math.random() * 9000));
+        const peerId = `optixai-${code}`;
+        $('pcRoomCode').textContent = code;
+        $('pcPeerStatus').textContent = '1/3 시그널링 서버 접속 중...';
+
+        try {
+          const peer = new Peer(peerId, { config: ICE_CONFIG, debug: 1 });
+          state.peer = peer;
+
+          peer.on('open', () => {
+            $('pcPeerStatus').textContent = `2/3 휴대폰 연결 대기 중 (코드: ${code}) — 링크 복사 후 휴대폰에서 여세요`;
+            if ($('btnCopyJoinLink')) $('btnCopyJoinLink').disabled = false;
+            showToast(`PC 수신 대기 시작! 코드: ${code}`, 'info');
+          });
+
+          peer.on('connection', (conn) => {
+            state.peerConn = conn;
+            conn.on('open', () => {
+              $('pcPeerStatus').textContent = '3/3 제어 채널 연결됨 — 영상 스트림 수신 중...';
+              $('btnRemoteTorch').disabled = false;
+              $('btnRemoteTorch').className = 'btn btn-active-amber';
+            });
+            conn.on('close', () => {
+              $('pcPeerStatus').textContent = `연결 끊김 — 재연결 대기 중 (코드: ${code})`;
+            });
+          });
+
+          peer.on('call', (call) => {
+            call.answer();
+            if (call.peerConnection) {
+              call.peerConnection.oniceconnectionstatechange = () => {
+                const ice = call.peerConnection.iceConnectionState;
+                if (ice === 'failed') {
+                  $('pcPeerStatus').textContent = '연결 실패(방화벽/NAT 차단) — PC와 휴대폰을 같은 Wi-Fi에 연결해 보세요.';
+                  showToast('네트워크 방화벽으로 영상 연결이 차단되었습니다. 같은 Wi-Fi를 권장합니다.', 'warn');
+                }
+              };
+            }
+            call.on('stream', async (remoteStream) => {
+              stopCameraStream();
+              state.remoteStream = remoteStream;
+              state.sourceMode = 'remote';
+              const video = $('cameraVideo');
+              video.srcObject = remoteStream;
+              try { await video.play(); } catch (e) {}
+              $('viewfinderStatus').textContent = `휴대폰 실시간 영상 수신 중 (코드: ${code})`;
+              $('pcPeerStatus').textContent = `연결 완료! 휴대폰 카메라 실시간 AI 분석 중 (코드: ${code})`;
+              updateSourceButtons('remote');
+              showToast('휴대폰 카메라 영상이 PC로 연결되었습니다!', 'success');
+            });
+          });
+
+          peer.on('error', (err) => {
+            const msg = err && err.type === 'unavailable-id' ? '코드 충돌(다시 시도해 주세요)' : (err.type || 'network');
+            $('pcPeerStatus').textContent = `연결 오류: ${msg}`;
+          });
+        } catch (err) {
+          showToast('원격 수신 초기화 실패', 'error');
+        }
+      }
+
+      async function startPhoneSender() {
+        const code = ($('inputTargetCode').value || '').trim();
+        if (!/^\d{4}$/.test(code)) {
+          showToast('PC 화면에 표시된 4자리 숫자 코드를 입력하세요.', 'warn');
+          return;
+        }
+        if (typeof window.Peer === 'undefined') {
+          showToast('PeerJS 라이브러리를 불러오지 못했습니다.', 'error');
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('https:// 웹 주소에서만 카메라 전송이 가능합니다.', 'error');
+          return;
+        }
+        cleanupPeer();
+        stopCameraStream();
+        $('phonePeerStatus').textContent = '1/4 후면 카메라 권한 확인 중...';
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 30 } },
+            audio: false
+          });
+          state.stream = stream;
+          state.sourceMode = 'live';
+          const video = $('cameraVideo');
+          video.srcObject = stream;
+          await video.play();
+
+          $('phonePeerStatus').textContent = '2/4 시그널링 서버 접속 중...';
+          const peer = new Peer({ config: ICE_CONFIG, debug: 1 });
+          state.peer = peer;
+          const targetId = `optixai-${code}`;
+          let callPlaced = false;
+
+          const placeMediaCall = () => {
+            if (callPlaced || !state.peer) return;
+            callPlaced = true;
+            $('phonePeerStatus').textContent = `3/4 PC(${code})로 영상 스트림 연결 중...`;
+            const call = peer.call(targetId, stream);
+            if (call && call.peerConnection) {
+              call.peerConnection.oniceconnectionstatechange = () => {
+                const ice = call.peerConnection.iceConnectionState;
+                if (ice === 'connected' || ice === 'completed') {
+                  $('phonePeerStatus').textContent = `4/4 PC(${code})로 실시간 영상 전송 중!`;
+                } else if (ice === 'failed') {
+                  $('phonePeerStatus').textContent = '전송 실패(NAT/방화벽) — PC와 같은 Wi-Fi 연결 후 다시 시도하세요.';
+                  showToast('영상 전송이 네트워크에 의해 차단되었습니다. 같은 Wi-Fi를 사용해 보세요.', 'warn');
+                }
+              };
+            }
+          };
+
+          peer.on('open', () => {
+            const conn = peer.connect(targetId, { reliable: true });
+            state.peerConn = conn;
+            const fallbackTimer = setTimeout(placeMediaCall, 1500);
+
+            conn.on('open', () => {
+              clearTimeout(fallbackTimer);
+              placeMediaCall();
+              $('phonePeerStatus').textContent = `4/4 PC(${code})와 연결됨! 실시간 전송 중`;
+              showToast('PC와 연결되어 카메라 전송을 시작했습니다!', 'success');
+            });
+
+            conn.on('data', async (msg) => {
+              if (msg && msg.type === 'torch') {
+                const track = stream.getVideoTracks()[0];
+                if (track) {
+                  try { await track.applyConstraints({ advanced: [{ torch: Boolean(msg.value) }] }); } catch (e) {}
+                }
+              }
+            });
+          });
+
+          peer.on('error', (err) => {
+            const msg = err && err.type === 'peer-unavailable'
+              ? `코드(${code})를 찾을 수 없습니다. PC에서 먼저 수신 대기를 켜세요.`
+              : `연결 실패 (${err.type || 'error'})`;
+            $('phonePeerStatus').textContent = msg;
+            showToast(msg, 'error');
+          });
+        } catch (err) {
+          $('phonePeerStatus').textContent = '카메라 권한이 거부되었거나 지원되지 않습니다.';
+          showToast('카메라 권한을 허용해 주세요.', 'error');
+        }
+      }
+
+      // --- BLE & Logs ---
+      const SMART_GLASSES_KEYWORDS = ['meta', 'ray-ban', 'rayban', 'xiaomi', 'even', 'glasses', 'spectacles'];
+      function renderBleDevices() {
+        const list = $('bleDeviceList');
+        if (!list) return;
+        if (state.bleDevices.length === 0) { list.innerHTML = '<div class="empty-box">스캔된 BLE 기기가 없습니다.</div>'; return; }
+        list.innerHTML = state.bleDevices.map((d) => `
+          <div class="list-row" style="border-color:${d.suspect ? 'rgba(245,158,11,0.5)' : '#1e293b'};">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <span class="dot ${d.suspect ? 'dot-amber' : 'dot-slate'}"></span>
+              <span style="font-weight:600; color:#e2e8f0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${d.name}</span>
+            </div>
+            <span class="mono ${d.suspect ? 'c-amber' : 'muted-xs'}" style="font-size:11px; flex-shrink:0;">${d.suspect ? 'AI 안경 의심' : '일반'} (${d.rssi}dBm)</span>
+          </div>
+        `).join('');
+      }
+
+      async function scanBleDevices() {
+        if (!navigator.bluetooth || !navigator.bluetooth.requestDevice) {
+          showToast('이 브라우저는 Web Bluetooth를 지원하지 않습니다. 가상 BLE 신호 주입을 이용하세요.', 'warn');
+          return;
+        }
+        try {
+          const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+          const name = device.name || '이름 없는 BLE 기기';
+          const isSuspect = SMART_GLASSES_KEYWORDS.some((kw) => name.toLowerCase().includes(kw));
+          state.bleDevices.unshift({ name, suspect: isSuspect, rssi: -52 });
+          state.bleScore = isSuspect ? 0.85 : Math.max(state.bleScore, 0.15);
+          renderBleDevices();
+        } catch (err) { showToast('BLE 스캔이 취소되었습니다.', 'info'); }
+      }
+
+      function injectSimulatedBle() {
+        const pick = [{ name: 'Ray-Ban Meta (04A2)', suspect: true, rssi: -46 }, { name: 'Xiaomi AI Glasses', suspect: true, rssi: -54 }][Math.floor(Math.random() * 2)];
+        state.bleDevices.unshift(pick); state.bleScore = 0.86; renderBleDevices();
+        showToast(`가상 BLE 신호 주입됨: ${pick.name}`, 'warn');
+      }
+
+      function renderLogs() {
+        if ($('logCountNum')) $('logCountNum').textContent = String(state.logs.length);
+        const list = $('logList');
+        if (!list) return;
+        if (state.logs.length === 0) { list.innerHTML = '<div class="empty-box">아직 저장된 탐지 기록이 없습니다.</div>'; return; }
+        list.innerHTML = state.logs.map((log) => `
+          <div class="list-row">
+            <div>
+              <div class="${log.cls === 1 ? 'c-rose' : log.cls === 2 ? 'c-amber' : 'c-emerald'}" style="font-weight:600;">${log.label} (${log.conf}%)</div>
+              <div class="mono muted-xs" style="font-size:10px;">${log.time} · 적색:${log.red} · IR:${log.ir} · BLE:${log.ble}</div>
+            </div>
+            <span class="badge-dl" style="font-size:10px;">${log.source}</span>
+          </div>
+        `).join('');
+      }
+
+      function addCurrentLog() {
+        const probs = state.lastProbs, topIdx = probs.indexOf(Math.max(...probs));
+        state.logs.unshift({
+          time: new Date().toTimeString().slice(0, 8), cls: topIdx, label: CLASS_LABELS[topIdx],
+          conf: Math.round((probs[topIdx] || 0) * 100),
+          red: state.lastFeatures[1].toFixed(2), ir: state.lastFeatures[2].toFixed(2), ble: state.lastFeatures[7].toFixed(2),
+          source: state.sourceMode === 'live' ? '실시간' : state.sourceMode === 'image' ? '업로드' : state.sourceMode === 'remote' ? '원격' : '시뮬레이션'
+        });
+        if (state.logs.length > 30) state.logs.pop();
+        saveStateToStorage(); renderLogs();
+        showToast('현재 AI 판정 결과가 기록되었습니다.', 'success');
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        initAIModel();
+
+        $('btnSourceLive').addEventListener('click', () => { $('remoteBridgeCard').classList.add('hidden'); startLiveCamera(); });
+        $('btnSourceSim').addEventListener('click', () => {
+          stopCameraStream(); cleanupPeer(); state.sourceMode = 'sim';
+          $('remoteBridgeCard').classList.add('hidden'); $('simScenarioBar').classList.remove('hidden'); $('btnFlipCamera').classList.add('hidden');
+          $('viewfinderStatus').textContent = '시뮬레이션 랩 가동 중 — 실시간 AI 추론'; updateSourceButtons('sim');
+        });
+        $('btnSourceRemote').addEventListener('click', () => {
+          $('simScenarioBar').classList.add('hidden'); $('remoteBridgeCard').classList.remove('hidden'); updateSourceButtons('remote');
+        });
+        $('btnFlipCamera').addEventListener('click', () => { state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment'; startLiveCamera(); });
+        $('btnTorchToggle').addEventListener('click', toggleTorch);
+
+        $('fileUploadInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0]; if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              stopCameraStream(); state.uploadedImage = img; state.sourceMode = 'image';
+              $('simScenarioBar').classList.add('hidden'); $('remoteBridgeCard').classList.add('hidden'); $('btnFlipCamera').classList.add('hidden');
+              $('viewfinderStatus').textContent = `업로드 이미지 분석 중: ${file.name}`; updateSourceButtons('image');
+              showToast('이미지를 불러와 AI 분석을 시작했습니다.', 'success');
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.querySelectorAll('.filter-btn[data-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.filterMode = btn.dataset.filter;
+            document.querySelectorAll('.filter-btn[data-filter]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+          });
+        });
+
+        document.querySelectorAll('.sim-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.simScenario = btn.dataset.sim;
+            document.querySelectorAll('.sim-btn').forEach((b) => { b.className = 'btn sim-btn'; });
+            btn.className = 'btn sim-btn btn-active-rose';
+          });
+        });
+
+        $('sensitivitySlider').addEventListener('input', (e) => {
+          state.sensitivity = Number(e.target.value);
+          $('sensitivityVal').textContent = `${state.sensitivity}%`;
+        });
+
+        const addLabelSample = (clsIdx, labelName) => {
+          state.trainingSamples.push({ x: [...state.lastFeatures], y: clsIdx });
+          saveStateToStorage(); updateDatasetBadge();
+          showToast(`"${labelName}" 샘플 추가됨. 재학습을 눌러 반영하세요.`, 'info');
+        };
+        $('btnLabelSafe').addEventListener('click', () => addLabelSample(0, '정상/단순반사'));
+        $('btnLabelMicro').addEventListener('click', () => addLabelSample(1, '초소형 카메라'));
+        $('btnLabelGlasses').addEventListener('click', () => addLabelSample(2, 'AI 스마트안경'));
+
+        $('btnTrainModel').addEventListener('click', () => runTraining(30, false));
+        $('btnResetModel').addEventListener('click', async () => {
+          state.trainingSamples = generateBaselineDataset(); state.totalEpochsTrained = 0; state.lossHistory = []; state.accHistory = [];
+          if (state.usingTf) state.tfModel = buildTfModel(); else state.fallbackWeights = createFallbackNet();
+          saveStateToStorage(); updateDatasetBadge(); await runTraining(24, true);
+          showToast('AI 모델과 학습 데이터가 초기화되었습니다.', 'info');
+        });
+
+        $('btnRolePc').addEventListener('click', () => {
+          $('panelRolePc').classList.remove('hidden'); $('panelRolePhone').classList.add('hidden');
+          $('btnRolePc').classList.add('active'); $('btnRolePhone').classList.remove('active');
+        });
+        $('btnRolePhone').addEventListener('click', () => {
+          $('panelRolePhone').classList.remove('hidden'); $('panelRolePc').classList.add('hidden');
+          $('btnRolePhone').classList.add('active'); $('btnRolePc').classList.remove('active');
+        });
+        $('btnStartPcHost').addEventListener('click', startPcHost);
+        $('btnStartPhoneSend').addEventListener('click', startPhoneSender);
+        $('btnStopRemote').addEventListener('click', () => { cleanupPeer(); stopCameraStream(); $('phonePeerStatus').textContent = '상태: 연결 종료됨'; });
+        $('btnCopyRoomCode').addEventListener('click', () => {
+          const code = $('pcRoomCode').textContent; if (!code || code === '----') return;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {});
+          else { const ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); }
+          showToast(`연결 코드 ${code} 복사됨`, 'success');
+        });
+        $('btnCopyJoinLink').addEventListener('click', () => {
+          const code = $('pcRoomCode').textContent;
+          if (!code || code === '----') return;
+          const link = getJoinUrl(code);
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).catch(() => {});
+          else { const ta = document.createElement('textarea'); ta.value = link; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); }
+          showToast('연결 링크가 복사되었습니다. 휴대폰에서 열어주세요!', 'success');
+        });
+        try {
+          const joinCode = new URLSearchParams(window.location.search).get('join');
+          if (joinCode && /^\d{4}$/.test(joinCode)) {
+            $('simScenarioBar').classList.add('hidden');
+            $('remoteBridgeCard').classList.remove('hidden');
+            updateSourceButtons('remote');
+            $('panelRolePhone').classList.remove('hidden');
+            $('panelRolePc').classList.add('hidden');
+            $('btnRolePhone').classList.add('active');
+            $('btnRolePc').classList.remove('active');
+            $('inputTargetCode').value = joinCode;
+            $('phonePeerStatus').textContent = `코드(${joinCode}) 자동 입력됨 — 전송 시작 버튼을 누르세요.`;
+          }
+        } catch (e) {}
+        $('btnRemoteTorch').addEventListener('click', () => {
+          if (!state.peerConn) return;
+          state.remoteTorchOn = !state.remoteTorchOn;
+          state.peerConn.send({ type: 'torch', value: state.remoteTorchOn });
+          $('remoteTorchLabel').textContent = state.remoteTorchOn ? '원격 플래시 ON' : '원격 플래시 OFF';
+        });
+
+        $('tabBtnBle').addEventListener('click', () => {
+          $('panelBle').classList.remove('hidden'); $('panelLog').classList.add('hidden');
+          $('tabBtnBle').className = 'btn btn-active-cyan'; $('tabBtnLog').className = 'btn';
+        });
+        $('tabBtnLog').addEventListener('click', () => {
+          $('panelLog').classList.remove('hidden'); $('panelBle').classList.add('hidden');
+          $('tabBtnLog').className = 'btn btn-active-cyan'; $('tabBtnBle').className = 'btn';
+        });
+
+        $('btnScanBle').addEventListener('click', scanBleDevices);
+        $('btnSimBle').addEventListener('click', injectSimulatedBle);
+        $('btnCaptureLog').addEventListener('click', addCurrentLog);
+        $('btnClearLogs').addEventListener('click', () => { state.logs = []; saveStateToStorage(); renderLogs(); });
+        $('btnExportLogs').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state.logs, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob); const a = document.createElement('a');
+          a.href = url; a.download = 'optixai_detection_logs.json'; a.click(); URL.revokeObjectURL(url);
+        });
+
+        $('btnGuideModal').addEventListener('click', () => $('guideModal').classList.remove('hidden'));
+        $('btnCloseGuide').addEventListener('click', () => $('guideModal').classList.add('hidden'));
+        $('btnConfirmGuide').addEventListener('click', () => $('guideModal').classList.add('hidden'));
+
+        processFrame();
+      });
+    })();
+  </script>
+</body>
+</html>
